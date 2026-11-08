@@ -248,4 +248,491 @@
             </div>
 
             <div class="search-box">
-                <input type="text" id="searchInput" placeholder="지점명 검색..." onkeypress="if(event.keyCode==13)
+                <input type="text" id="searchInput" placeholder="지점명 검색..." onkeypress="if(event.keyCode==13) searchMarker()">
+                <button onclick="searchMarker()">찾기</button>
+            </div>
+
+            <ul class="guide-list">
+                <li><b>마커 추가:</b> 지도 클릭 ➡ '지점명' 입력<br><span style="color:#6366f1; font-size:12px;">(예: 일본, 해외 등 글로벌 키워드 입력 시 🌐대시보드 마커 생성)</span></li>
+                <li><b>상단 스위치:</b> 색상을 누르면 마커 숨김/표시</li>
+                <li><b>수리 내역:</b> 마커 클릭 후 [📝일지] 클릭</li>
+                <li style="color:#e53e3e;"><b>마커 삭제:</b> 마커를 길게 누르기 (우클릭)</li>
+            </ul>
+
+            <div class="action-btns">
+                <button class="action-btn btn-excel" onclick="downloadExcel()">📊 엑셀 저장</button>
+                <button class="action-btn btn-print" onclick="window.print()">🖨️ 맵 인쇄</button>
+            </div>
+        </div>
+
+        <div id="log-modal" class="modal-overlay">
+            <div class="log-modal">
+                <div class="log-header">
+                    <h4 class="log-title" id="log-title">점검/수리 일지</h4>
+                    <button class="log-close" onclick="closeLogModal()">✖</button>
+                </div>
+                <div class="log-body"><div class="log-list" id="log-list"></div></div>
+                <div class="log-footer">
+                    <textarea id="log-input-text" class="log-input" rows="2" placeholder="점검 내용, 수리 내역 등을 입력하세요."></textarea>
+                    <button class="log-submit-btn" onclick="submitLog()">기록 추가하기</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const ADMIN_HASH = "MjIxMQ=="; 
+
+        var activeFilters = { 'blue': true, 'red': true, 'orange': true, 'green': true, 'lamp': true, 'global': true };
+        var map; 
+        var database;
+        var auth;
+        var appInitialized = false;
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyANIEY_f9mvizaBnsIpwHWbQ5Qknt7jx1s",
+            authDomain: "pine-map-4a6a3.firebaseapp.com",
+            databaseURL: "https://pine-map-4a6a3-default-rtdb.firebaseio.com",
+            projectId: "pine-map-4a6a3",
+            storageBucket: "pine-map-4a6a3.firebasestorage.app",
+            messagingSenderId: "304287623721",
+            appId: "1:304287623721:web:a7f284b920ccf74eae0a38"
+        };
+        
+        try { 
+            if (!firebase.apps.length) {
+                firebase.initializeApp(firebaseConfig); 
+            }
+            database = firebase.database(); 
+            auth = firebase.auth();
+        } catch(e) {
+            console.error("Firebase 로딩 에러:", e);
+        }
+
+        if (auth) {
+            auth.onAuthStateChanged(function(user) {
+                if (user) {
+                    document.getElementById('login-container').style.display = 'none';
+                    document.getElementById('app-container').style.display = 'block';
+                    if(!appInitialized) {
+                        initApp();
+                        appInitialized = true;
+                    }
+                } else {
+                    document.getElementById('login-container').style.display = 'flex';
+                    document.getElementById('app-container').style.display = 'none';
+                }
+            });
+        }
+
+        window.doLogin = function() {
+            var email = document.getElementById('login-email').value.trim();
+            var pwd = document.getElementById('login-password').value.trim();
+            var errDiv = document.getElementById('login-error');
+            
+            if(!email || !pwd) {
+                errDiv.innerText = "부서 아이디와 비밀번호를 모두 입력해주세요.";
+                errDiv.style.display = "block";
+                return;
+            }
+            if (!auth) {
+                errDiv.innerText = "서버 모듈이 연결되지 않았습니다. 새로고침 해주세요.";
+                errDiv.style.display = "block";
+                return;
+            }
+            errDiv.style.display = "none";
+            auth.signInWithEmailAndPassword(email, pwd).catch(function(error) {
+                errDiv.innerText = "아이디 또는 비밀번호가 올바르지 않습니다.";
+                errDiv.style.display = "block";
+            });
+        };
+
+        window.doLogout = function() {
+            if(confirm("시스템에서 안전하게 로그아웃 하시겠습니까?")) {
+                auth.signOut();
+                document.getElementById('login-email').value = '';
+                document.getElementById('login-password').value = '';
+            }
+        };
+
+        function getAuthorName() {
+            var user = auth.currentUser;
+            if(!user) return "알수없음";
+            var emailPrefix = user.email.split('@')[0];
+            var nameMap = {
+                'mirae': '미래개발(원청)',
+                'sisul': '에스텍(시설)',
+                'golf': '에스텍(골프)',
+                'course': '코스관리부',
+                'game': '경기과'
+            };
+            return nameMap[emailPrefix] || emailPrefix;
+        }
+
+        window.toggleFilter = function(colorGroup) {
+            activeFilters[colorGroup] = !activeFilters[colorGroup]; 
+            var btn = document.getElementById('filter-' + colorGroup);
+            if (activeFilters[colorGroup]) { btn.classList.remove('off'); } else { btn.classList.add('off'); }
+            refreshMarkersDisplay();
+        };
+
+        function refreshMarkersDisplay() {
+            for (var key in window.markerLayers) {
+                var marker = window.markerLayers[key]; 
+                var c = marker.customColor;
+                var group = (c === 'lamp-on' || c === 'lamp-off') ? 'lamp' : c;
+                if (activeFilters[group]) { if (!markersGroup.hasLayer(marker)) { markersGroup.addLayer(marker); } } 
+                else { if (markersGroup.hasLayer(marker)) { markersGroup.removeLayer(marker); } }
+            }
+        }
+
+        function updateDateAndWeather() {
+            var now = new Date(); var days = ['일', '월', '화', '수', '목', '금', '토'];
+            document.getElementById('current-date').innerText = "📅 " + (now.getMonth() + 1) + "월 " + now.getDate() + "일 (" + days[now.getDay()] + ")";
+            var weatherUrl = "https://api.open-meteo.com/v1/forecast?latitude=37.2115&longitude=127.2940&current=temperature_2m,weather_code&timezone=Asia%2FSeoul";
+            fetch(weatherUrl).then(res => res.json()).then(data => {
+                var temp = Math.round(data.current.temperature_2m); var code = data.current.weather_code;
+                var wText = "맑음"; var icon = "☀️";
+                if (code <= 2) { wText = "구름조금"; icon = "🌤️"; } else if (code === 3) { wText = "흐림"; icon = "☁️"; } else if (code >= 45 && code <= 48) { wText = "안개"; icon = "🌫️"; } else if (code >= 51 && code <= 67) { wText = "비"; icon = "🌧️"; } else if (code >= 71 && code <= 77) { wText = "눈"; icon = "❄️"; } else if (code >= 80 && code <= 82) { wText = "소나기"; icon = "🌦️"; } else if (code >= 95) { wText = "뇌우"; icon = "⚡"; }
+                document.getElementById('current-weather').innerHTML = icon + " " + wText + " <span>" + temp + "℃</span>";
+            }).catch(() => { document.getElementById('current-weather').innerText = "🌤️ 확인불가"; });
+        }
+
+        function initApp() {
+            updateDateAndWeather(); 
+
+            map = L.map('map', { maxZoom: 24, tap: false }).setView([37.2115, 127.2940], 16);
+            L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}&hl=ko', { maxNativeZoom: 21, maxZoom: 24 }).addTo(map);
+            
+            setTimeout(function(){ map.invalidateSize(); }, 500);
+
+            window.startVoiceMarker = function() {
+                if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) { alert("현재 브라우저는 음성 인식을 지원하지 않습니다."); return; }
+                var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                var recognition = new SpeechRecognition(); recognition.lang = 'ko-KR'; recognition.interimResults = false;
+                var voiceBtn = document.getElementById('voice-btn');
+                
+                if ("geolocation" in navigator) {
+                    voiceBtn.innerHTML = "⏳ GPS 위치 찾는 중..."; voiceBtn.style.backgroundColor = "#f59e0b"; 
+                    navigator.geolocation.getCurrentPosition(function(position) {
+                        var lat = position.coords.latitude; var lng = position.coords.longitude;
+                        voiceBtn.innerHTML = "🎙️ 말씀하세요! (듣는 중...)"; voiceBtn.style.backgroundColor = "#ef4444"; 
+                        recognition.start();
+                        recognition.onresult = function(event) {
+                            var spokenText = event.results[0][0].transcript;
+                            var initialColor = (spokenText.includes('가로등') || spokenText.includes('조명')) ? 'lamp-off' : 'blue';
+                            
+                            // ★ 음성 입력 시에도 글로벌 키워드 감지
+                            if (spokenText.includes('글로벌') || spokenText.includes('일본') || spokenText.includes('미국') || spokenText.includes('중국') || spokenText.includes('해외')) {
+                                initialColor = 'global';
+                            }
+
+                            if(database) {
+                                database.ref('markers').push().set({ lat: lat, lng: lng, text: spokenText, color: initialColor }).then(function() {
+                                    alert("✅ 현위치에 마커 추가됨: " + spokenText); map.setView([lat, lng], 20);
+                                });
+                            }
+                            resetVoiceBtn();
+                        };
+                        recognition.onerror = function() { resetVoiceBtn(); };
+                        recognition.onend = function() { resetVoiceBtn(); };
+                    }, function() { alert("GPS 권한을 허용해주세요."); resetVoiceBtn(); }, { enableHighAccuracy: true }); 
+                }
+                function resetVoiceBtn() { voiceBtn.innerHTML = "🎙️ 현위치 음성 마킹"; voiceBtn.style.backgroundColor = "#8b5cf6"; }
+            };
+
+            var iconOptions = { iconSize: [25, 41], iconAnchor: [12, 41], popupAnchor: [1, -34], shadowSize: [41, 41] };
+            var lampOffIcon = L.divIcon({ html: `<div style="text-align:center;"><svg width="30" height="40" viewBox="0 0 30 40"><rect x="13" y="14" width="4" height="26" rx="1" fill="#64748b"/><path d="M 8 14 C 8 4 22 4 22 14 Z" fill="#475569"/><circle cx="15" cy="14" r="5" fill="#cbd5e1"/></svg></div>`, className: 'lamp-marker', iconSize: [30, 40], iconAnchor: [15, 40], popupAnchor: [0, -35] });
+            var lampOnIcon = L.divIcon({ html: `<div style="text-align:center;"><svg width="30" height="40" viewBox="0 0 30 40"><defs><radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fef08a" stop-opacity="0.9"/><stop offset="100%" stop-color="#fef08a" stop-opacity="0"/></radialGradient></defs><circle cx="15" cy="14" r="15" fill="url(#glow)"/><rect x="13" y="14" width="4" height="26" rx="1" fill="#1e293b"/><path d="M 8 14 C 8 4 22 4 22 14 Z" fill="#0f172a"/><circle cx="15" cy="14" r="5" fill="#fde047" filter="drop-shadow(0 0 4px #eab308)"/></svg></div>`, className: 'lamp-marker', iconSize: [30, 40], iconAnchor: [15, 40], popupAnchor: [0, -35] });
+
+            // ★ 보라색(글로벌) 마커 아이콘 정의
+            var globalIcon = new L.Icon(Object.assign({ 
+                iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-violet.png', 
+                shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png' 
+            }, iconOptions));
+
+            var icons = {
+                'blue': new L.Icon(Object.assign({ iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-blue.png', shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png' }, iconOptions)),
+                'red': new L.Icon(Object.assign({ iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png', shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png' }, iconOptions)),
+                'orange': new L.Icon(Object.assign({ iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-orange.png', shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png' }, iconOptions)),
+                'green': new L.Icon(Object.assign({ iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png', shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png' }, iconOptions)),
+                'global': globalIcon,
+                'lamp-off': lampOffIcon, 'lamp-on': lampOnIcon
+            };
+
+            window.markersGroup = L.layerGroup().addTo(map); 
+            window.markerLayers = {}; 
+
+            window.downloadExcel = function() {
+                var keys = Object.keys(window.markerLayers);
+                if(keys.length === 0) { alert("저장된 시설물이 없습니다."); return; }
+                var colorNameMap = { 'red': '🚨 안전 위험', 'orange': '🚧 유지 보수', 'blue': '🔹 일반 시설', 'green': '✅ 조치 완료', 'global': '🌐 해외/글로벌 지점', 'lamp-on': '💡 가로등(ON)', 'lamp-off': '⚫ 가로등(OFF)' };
+                var colorPriority = { 'red': 1, 'orange': 2, 'lamp-on': 3, 'lamp-off': 4, 'global': 5, 'blue': 6, 'green': 7 }; 
+                var exportList = []; var logExportList = [];
+                keys.forEach(function(key) {
+                    var marker = window.markerLayers[key]; var text = marker.getTooltip().getContent() || ""; var color = marker.customColor || 'blue'; 
+                    exportList.push({ status: colorNameMap[color], name: text, priority: colorPriority[color] });
+                    if (marker.logs) {
+                        var logKeys = Object.keys(marker.logs); logKeys.sort(function(a, b) { return new Date(marker.logs[b].date) - new Date(marker.logs[a].date); });
+                        logKeys.forEach(function(lk) { logExportList.push([text, marker.logs[lk].date, marker.logs[lk].writer || "관리자", marker.logs[lk].text]); });
+                    }
+                });
+                exportList.sort(function(a, b) { return a.priority - b.priority; });
+                var excelData1 = [["상태 분류", "시설물 / 지점명", "비고"]]; exportList.forEach(function(item) { excelData1.push([item.status, item.name, ""]); });
+                var excelData2 = [["시설물 / 지점명", "점검/수리 일시", "작성 부서", "점검/수리 상세 내역"]]; logExportList.forEach(function(item) { excelData2.push(item); });
+                if (logExportList.length === 0) { excelData2.push(["-", "-", "-", "기록된 점검/수리 내역이 없습니다."]); }
+                var wb = XLSX.utils.book_new();
+                var ws1 = XLSX.utils.aoa_to_sheet(excelData1); ws1['!cols'] = [ {wch: 18}, {wch: 35}, {wch: 30} ]; XLSX.utils.book_append_sheet(wb, ws1, "현황 요약");
+                var ws2 = XLSX.utils.aoa_to_sheet(excelData2); ws2['!cols'] = [ {wch: 30}, {wch: 20}, {wch: 20}, {wch: 50} ]; XLSX.utils.book_append_sheet(wb, ws2, "점검 및 수리 대장");
+                var today = new Date(); var dateTitle = today.getFullYear() + "년" + (today.getMonth()+1) + "월" + today.getDate() + "일";
+                XLSX.writeFile(wb, "양지파인_시설현황및수리대장_" + dateTitle + ".xlsx");
+            };
+
+            window.togglePanel = function() {
+                var panel = document.getElementById('info-panel'); var toggleBtn = document.getElementById('info-toggle');
+                if (panel.style.display === 'none') { panel.style.display = 'block'; toggleBtn.style.display = 'none'; } else { panel.style.display = 'none'; toggleBtn.style.display = 'flex'; }
+            };
+
+            window.searchMarker = function() {
+                var keyword = document.getElementById('searchInput').value.trim();
+                if (!keyword) { alert("검색할 이름을 입력해주세요."); return; }
+                for (var key in window.markerLayers) {
+                    if ((window.markerLayers[key].getTooltip().getContent() || "").includes(keyword)) {
+                        map.setView(window.markerLayers[key].getLatLng(), 20); window.markerLayers[key].openPopup();
+                        if(window.innerWidth <= 1024) togglePanel(); return; 
+                    }
+                }
+                alert("'" + keyword + "' 지점을 찾을 수 없습니다.");
+            };
+
+            window.openLogModal = function(dbKey, facilityName) {
+                window.currentLogDbKey = dbKey; document.getElementById('log-title').innerText = "📝 " + facilityName + " 일지";
+                document.getElementById('log-modal').style.display = 'flex'; document.getElementById('log-input-text').value = ""; renderLogList(dbKey);
+            };
+            window.closeLogModal = function() { document.getElementById('log-modal').style.display = 'none'; window.currentLogDbKey = null; };
+            
+            window.submitLog = function() {
+                if (!window.currentLogDbKey) return;
+                var text = document.getElementById('log-input-text').value.trim(); if (!text) { alert("수리/점검 내용을 입력해주세요."); return; }
+                var now = new Date(); var dateString = now.getFullYear() + "-" + String(now.getMonth()+1).padStart(2,'0') + "-" + String(now.getDate()).padStart(2,'0') + " " + String(now.getHours()).padStart(2,'0') + ":" + String(now.getMinutes()).padStart(2,'0');
+                
+                var authorName = getAuthorName();
+
+                if (database) {
+                    database.ref('markers/' + window.currentLogDbKey + '/logs').push({ date: dateString, text: text, writer: authorName }).then(function() { document.getElementById('log-input-text').value = ""; });
+                }
+            };
+
+            window.editLog = function(dbKey, logKey) {
+                var marker = window.markerLayers[dbKey];
+                if (!marker || !marker.logs || !marker.logs[logKey]) return;
+                var oldText = marker.logs[logKey].text;
+                
+                var newText = prompt("수정할 내용을 입력하세요:", oldText);
+                if (newText !== null && newText.trim() !== "") { 
+                    database.ref('markers/' + dbKey + '/logs/' + logKey).update({ text: newText.trim(), writer: getAuthorName() + " (수정됨)" }); 
+                }
+            };
+
+            window.deleteLog = function(dbKey, logKey) {
+                if (confirm("이 일지를 완전히 삭제하시겠습니까?")) {
+                    database.ref('markers/' + dbKey + '/logs/' + logKey).remove();
+                }
+            };
+
+            function renderLogList(dbKey) {
+                var listDiv = document.getElementById('log-list'); listDiv.innerHTML = ""; var marker = window.markerLayers[dbKey];
+                if (!marker || !marker.logs) { listDiv.innerHTML = `<div class="log-empty">아직 기록된 점검/수리 이력이 없습니다.</div>`; return; }
+                var logKeys = Object.keys(marker.logs); 
+                logKeys.sort(function(a, b) { return new Date(marker.logs[b].date) - new Date(marker.logs[a].date); });
+                logKeys.forEach(function(lk) {
+                    var logData = marker.logs[lk];
+                    var writerDisplay = logData.writer ? `<span class="log-writer-badge">👤 ${logData.writer}</span>` : `<span class="log-writer-badge">👤 관리자</span>`;
+                    var itemHTML = `
+                        <div class="log-item">
+                            <div class="log-date-row">
+                                <div class="log-date">${logData.date} ${writerDisplay}</div>
+                                <div class="log-actions">
+                                    <button class="log-action-btn" onclick="editLog('${dbKey}', '${lk}')">✏️수정</button>
+                                    <button class="log-action-btn" onclick="deleteLog('${dbKey}', '${lk}')">🗑️삭제</button>
+                                </div>
+                            </div>
+                            <div class="log-text">${logData.text.replace(/\n/g, '<br>')}</div>
+                        </div>
+                    `;
+                    listDiv.insertAdjacentHTML('beforeend', itemHTML);
+                });
+            }
+
+            function createDraggableMarker(dbKey, lat, lng, nameText, colorType) {
+                if(window.markerLayers[dbKey]) return; 
+
+                var marker = L.marker([lat, lng], { icon: icons[colorType], draggable: false });
+                marker.customColor = colorType; marker.logs = null; 
+                var tooltipOffset = colorType.startsWith('lamp') ? [15, -20] : [1, -34];
+                marker.bindTooltip(nameText, { permanent: true, direction: 'right', className: 'custom-tooltip', offset: tooltipOffset });
+
+                var popupContent = document.createElement('div');
+                var textDiv = document.createElement('div'); textDiv.id = 'popup-text-' + dbKey; textDiv.className = 'editable-popup'; textDiv.contentEditable = true; textDiv.innerText = nameText;
+                textDiv.addEventListener('input', function() { marker.setTooltipContent(this.innerText); if(database) database.ref('markers/' + dbKey).update({ text: this.innerText }); });
+                popupContent.appendChild(textDiv);
+                
+                var colorDiv = document.createElement('div'); colorDiv.style.marginTop = '12px'; colorDiv.style.textAlign = 'center';
+
+                if (colorType.startsWith('lamp')) {
+                    var onBtn = document.createElement('button'); onBtn.innerText = "💡 켜기(ON)";
+                    onBtn.style.padding = "8px 10px"; onBtn.style.margin = "0 4px"; onBtn.style.borderRadius = "6px"; onBtn.style.border = "none"; onBtn.style.backgroundColor = "#facc15"; onBtn.style.color = "#422006"; onBtn.style.fontWeight = "bold"; onBtn.style.cursor = "pointer";
+                    var offBtn = document.createElement('button'); offBtn.innerText = "⚫ 끄기(OFF)";
+                    offBtn.style.padding = "8px 10px"; onBtn.style.margin = "0 4px"; onBtn.style.borderRadius = "6px"; onBtn.style.border = "none"; onBtn.style.backgroundColor = "#475569"; offBtn.style.color = "white"; offBtn.style.fontWeight = "bold"; offBtn.style.cursor = "pointer";
+
+                    onBtn.onclick = function() { 
+                        marker.setIcon(icons['lamp-on']); marker.customColor = 'lamp-on'; 
+                        if(database) database.ref('markers/' + dbKey).update({ color: 'lamp-on' }); 
+                        refreshMarkersDisplay(); 
+                    };
+                    offBtn.onclick = function() { 
+                        marker.setIcon(icons['lamp-off']); marker.customColor = 'lamp-off'; 
+                        if(database) database.ref('markers/' + dbKey).update({ color: 'lamp-off' }); 
+                        refreshMarkersDisplay(); 
+                    };
+                    colorDiv.appendChild(onBtn); colorDiv.appendChild(offBtn);
+                } 
+                // ★ 글로벌 대시보드 마커 (색상 변경 버튼 없음)
+                else if (colorType === 'global') {
+                    // 색상 변경 버튼 대신 설명 문구 추가
+                    var globalDesc = document.createElement('div');
+                    globalDesc.innerHTML = "<span style='font-size:12px; color:#64748b; font-weight:600;'>🌐 글로벌 지점 마커</span>";
+                    colorDiv.appendChild(globalDesc);
+                }
+                else {
+                    var colors = ['blue', 'red', 'orange', 'green'];
+                    var colorHex = {'blue':'#3b82f6', 'red':'#ef4444', 'orange':'#f97316', 'green':'#22c55e'}; 
+                    colors.forEach(function(c) {
+                        var btn = document.createElement('button'); btn.style.backgroundColor = colorHex[c];
+                        btn.style.border = '2px solid transparent'; btn.style.width = '26px'; btn.style.height = '26px';
+                        btn.style.borderRadius = '50%'; btn.style.margin = '0 4px'; btn.style.cursor = 'pointer';
+                        btn.onclick = function() { 
+                            marker.setIcon(icons[c]); marker.customColor = c; 
+                            if(database) database.ref('markers/' + dbKey).update({ color: c }); 
+                            refreshMarkersDisplay(); 
+                        };
+                        colorDiv.appendChild(btn);
+                    });
+                }
+                popupContent.appendChild(colorDiv);
+
+                var actionDiv = document.createElement('div'); actionDiv.style.marginTop = '15px'; actionDiv.style.textAlign = 'center';
+                
+                // ★ 글로벌 지점인 경우 대시보드 열기 버튼을 최상단에 추가
+                if (nameText.includes('일본') || nameText.includes('해외') || colorType === 'global') {
+                    var globalBtn = document.createElement('button'); 
+                    globalBtn.className = 'btn-global'; 
+                    globalBtn.innerText = "🌐 글로벌 대시보드 열기"; 
+                    globalBtn.onclick = function() { window.open('https://bchwang.github.io/facility-dashboard/', '_blank'); marker.closePopup(); };
+                    actionDiv.appendChild(globalBtn);
+                }
+                
+                var logBtn = document.createElement('button'); logBtn.className = 'btn-log-open'; logBtn.innerText = "📝 점검 및 수리 일지 보기"; logBtn.onclick = function() { openLogModal(dbKey, marker.getTooltip().getContent()); marker.closePopup(); };
+                
+                var moveBtn = document.createElement('button'); moveBtn.innerText = "🔒 위치 이동 (관리자 승인 필요)"; moveBtn.style.padding = "8px"; moveBtn.style.marginTop = "8px"; moveBtn.style.fontSize = "13px"; moveBtn.style.fontWeight = "600"; moveBtn.style.backgroundColor = "#1e293b"; moveBtn.style.color = "white"; moveBtn.style.border = "none"; moveBtn.style.borderRadius = "6px"; moveBtn.style.cursor = "pointer"; moveBtn.style.width = "100%";
+                moveBtn.onclick = function() { 
+                    var inputPwd = prompt("마커를 이동하려면 관리자 비밀번호를 입력하세요:"); 
+                    if (inputPwd !== null) {
+                        var key = "";
+                        try { key = btoa(inputPwd.trim()); } catch(e) { key = "invalid"; }
+
+                        if (key === ADMIN_HASH) { marker.dragging.enable(); marker.closePopup(); alert("잠금이 해제되었습니다. 마커를 끌어서 이동하세요."); } 
+                        else { alert("비밀번호가 일치하지 않습니다."); } 
+                    }
+                };
+                
+                actionDiv.appendChild(logBtn);
+                
+                if (nameText.includes('오렌지동') || nameText.includes('그린동')) {
+                    var yustelBtn = document.createElement('button'); yustelBtn.className = 'btn-yustel'; yustelBtn.innerText = "🏢 유스텔 관리 프로그램 열기"; yustelBtn.onclick = function() { window.open('https://bchwang.github.io/yangji24/', '_blank'); marker.closePopup(); };
+                    actionDiv.appendChild(yustelBtn);
+                }
+                
+                if (nameText.includes('콘도')) {
+                    var condoBtn = document.createElement('button'); 
+                    condoBtn.className = 'btn-condo'; 
+                    condoBtn.innerText = "🏨 콘도 객실 관리 열기"; 
+                    condoBtn.onclick = function() { window.open('https://bchwang.github.io/yangji20/', '_blank'); marker.closePopup(); };
+                    actionDiv.appendChild(condoBtn);
+                }
+
+                actionDiv.appendChild(moveBtn); popupContent.appendChild(actionDiv);
+                marker.bindPopup(popupContent);
+
+                marker.on('dragend', function(e) {
+                    if(database) database.ref('markers/' + dbKey).update({ lat: marker.getLatLng().lat, lng: marker.getLatLng().lng });
+                    marker.dragging.disable(); alert("위치 변경 완료.");
+                });
+                marker.on('contextmenu', function(e) {
+                    var inputPwd = prompt("마커를 완전히 삭제하시겠습니까?\n관리자(소장) 비밀번호를 입력하세요:");
+                    if (inputPwd !== null) {
+                        var key = "";
+                        try { key = btoa(inputPwd.trim()); } catch(e) { key = "invalid"; }
+
+                        if (key === ADMIN_HASH) { if(database) database.ref('markers/' + dbKey).remove(); } 
+                        else { alert("비밀번호 불일치."); }
+                    }
+                });
+
+                window.markerLayers[dbKey] = marker;
+                
+                var group = (colorType === 'lamp-on' || colorType === 'lamp-off') ? 'lamp' : colorType;
+                if (activeFilters[group]) { window.markersGroup.addLayer(marker); }
+            }
+
+            if(database) {
+                var markersRef = database.ref('markers');
+                markersRef.on('child_added', function(snapshot) {
+                    var data = snapshot.val();
+                    createDraggableMarker(snapshot.key, data.lat, data.lng, data.text, data.color);
+                    if(data.logs) { window.markerLayers[snapshot.key].logs = data.logs; }
+                });
+                markersRef.on('child_changed', function(snapshot) {
+                    var data = snapshot.val(); var marker = window.markerLayers[snapshot.key];
+                    if (marker) {
+                        marker.setLatLng([data.lat, data.lng]); 
+                        if (window.currentOtterMarker && window.currentOtterMarker.targetId === snapshot.key) { window.currentOtterMarker.setLatLng([data.lat, data.lng]); }
+                        if (marker.getTooltip().getContent() !== data.text) { marker.setTooltipContent(data.text); }
+                        marker.setIcon(icons[data.color]); marker.customColor = data.color; 
+                        marker.logs = data.logs || null;
+                        
+                        if (window.currentLogDbKey === snapshot.key) { renderLogList(snapshot.key); }
+                        
+                        var activeTextDiv = document.getElementById('popup-text-' + snapshot.key);
+                        if (activeTextDiv && document.activeElement !== activeTextDiv) { activeTextDiv.innerText = data.text; }
+                        refreshMarkersDisplay(); 
+                    }
+                });
+                markersRef.on('child_removed', function(snapshot) {
+                    var marker = window.markerLayers[snapshot.key];
+                    if (marker) {
+                        if (window.currentOtterMarker && window.currentOtterMarker.targetId === snapshot.key) { map.removeLayer(window.currentOtterMarker); window.currentOtterMarker = null; }
+                        window.markersGroup.removeLayer(marker); delete window.markerLayers[snapshot.key];
+                    }
+                });
+            }
+
+            map.on('click', function(e) {
+                var newName = prompt("지점 이름 입력\n(💡 '가로등', '일본', '글로벌' 등 핵심 단어 포함)");
+                if (newName && newName.trim() !== "" && database) {
+                    var initialColor = 'blue';
+                    if (newName.includes('가로등') || newName.includes('조명')) {
+                        initialColor = 'lamp-off';
+                    } 
+                    // ★ 새 마커 생성 시 글로벌 관련 키워드가 있으면 보라색(글로벌) 마커로 지정
+                    else if (newName.includes('글로벌') || newName.includes('일본') || newName.includes('미국') || newName.includes('중국') || newName.includes('해외')) {
+                        initialColor = 'global';
+                    }
+                    
+                    database.ref('markers').push().set({ lat: e.latlng.lat, lng: e.latlng.lng, text: newName, color: initialColor });
+                }
+            });
+        }
+    </script>
+</body>
+</html>
