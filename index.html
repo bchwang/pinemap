@@ -384,11 +384,12 @@
 
         window.currentOtterMarker = null;
 
-        function initApp() {
-            updateDateAndWeather(); 
+       function initApp() {
+    updateDateAndWeather(); 
 
-            map = L.map('map', { maxZoom: 24, tap: false }).setView([37.2115, 127.2940], 16);
-            L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}&hl=ko', { maxNativeZoom: 21, maxZoom: 24 }).addTo(map);
+    map = L.map('map', { maxZoom: 24, tap: false }).setView([37.2115, 127.2940], 16);
+    map.attributionControl.setPrefix('스마트파인 관제');
+    L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}&hl=ko', { maxNativeZoom: 21, maxZoom: 24 }).addTo(map);
             
             setTimeout(function(){ map.invalidateSize(); }, 500);
 
