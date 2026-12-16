@@ -81,6 +81,17 @@
         #app-container { display: none; width: 100%; height: 100%; position: relative; }
         #map { height: 100%; width: 100%; z-index: 1; }
         
+        /* 실사 범고래 유영 오버레이 캔버스 (지도 터치/클릭 간섭 0%) */
+        #orca-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 500;
+            pointer-events: none;
+        }
+
         /* 측정 모드 활성화 시 마커/기존 도형 클릭 간섭 방지 */
         #map.drawing-active { cursor: crosshair !important; }
         #map.drawing-active .leaflet-marker-icon:not(.measure-vertex-icon),
@@ -227,6 +238,7 @@
         .btn-yustel { background: #f39c12; color: white; border: none; width: 100%; padding: 10px; margin-top: 6px; border-radius: 6px; font-weight: 800; font-size: 14px; cursor: pointer; }
         .btn-condo { background: #0ea5e9; color: white; border: none; width: 100%; padding: 10px; margin-top: 6px; border-radius: 6px; font-weight: 800; font-size: 14px; cursor: pointer; }
         .btn-dashboard { background: #6366f1; color: white; border: none; width: 100%; padding: 10px; margin-top: 6px; border-radius: 6px; font-weight: 800; font-size: 14px; cursor: pointer; }
+        .btn-orca { background: linear-gradient(135deg, #0f172a 0%, #0284c7 100%); color: white; border: none; width: 100%; padding: 10px; margin-top: 6px; border-radius: 6px; font-weight: 800; font-size: 14px; cursor: pointer; }
 
         @media (max-width: 1024px) {
             .filter-panel { top: 10px; padding: 10px 14px; gap: 11px; width: auto; max-width: calc(100vw - 16px); z-index: 9999; }
@@ -264,7 +276,7 @@
             .log-writer-badge { font-size: 12px !important; padding: 3px 6px !important; }
             .log-text { font-size: 16px !important; font-weight: 600 !important; }
             .log-input { font-size: 16px !important; padding: 16px !important; }
-            .log-submit-btn, .btn-log-open, .btn-yustel, .btn-condo, .btn-dashboard { font-size: 16px !important; padding: 16px !important; font-weight: 800 !important; }
+            .log-submit-btn, .btn-log-open, .btn-yustel, .btn-condo, .btn-dashboard, .btn-orca { font-size: 16px !important; padding: 16px !important; font-weight: 800 !important; }
 
             .measure-dock { bottom: 12px; width: calc(100% - 16px); padding: 13px 14px; }
             .md-tab { font-size: 14px; padding: 10px 8px; }
@@ -307,6 +319,7 @@
         </div>
 
         <div id="map"></div>
+        <canvas id="orca-canvas"></canvas>
         
         <button id="measure-open-btn" class="measure-open-btn" onclick="openMeasureTool('polygon')">📐 면적·거리</button>
         <button id="voice-btn" class="voice-fab" onclick="startVoiceMarker()">🎙️ 현위치 음성 마킹</button>
@@ -459,6 +472,12 @@
         window._shapeClickedAt = 0;
         window._vertexInteractAt = 0;
 
+        // 범고래 애니메이션 상태 변수
+        window.activeOrcaPods = [];
+        window.orcaWakeParticles = [];
+        window.orcaSpoutParticles = [];
+        window._orcaAnimFrameId = null;
+
         var firebaseConfig = {
             apiKey: "AIzaSyANIEY_f9mvizaBnsIpwHWbQ5Qknt7jx1s",
             authDomain: "pine-map-4a6a3.firebaseapp.com",
@@ -489,6 +508,7 @@
                         appInitialized = true;
                     }
                 } else {
+                    clearAllOrcaEffects();
                     document.getElementById('login-container').style.display = 'flex';
                     document.getElementById('app-container').style.display = 'none';
                 }
@@ -519,7 +539,7 @@
             el.innerText = msg;
             el.style.display = 'block';
             clearTimeout(window._toastTimer);
-            window._toastTimer = setTimeout(function() { el.style.display = 'none'; }, 2300);
+            window._toastTimer = setTimeout(function() { el.style.display = 'none'; }, 2500);
         }
 
         function copyTextToClipboard(text) {
@@ -565,6 +585,7 @@
 
         window.doLogout = function() {
             if(confirm("시스템에서 안전하게 로그아웃 하시겠습니까?")) {
+                clearAllOrcaEffects();
                 auth.signOut();
                 document.getElementById('login-email').value = '';
                 document.getElementById('login-password').value = '';
@@ -704,6 +725,693 @@
             if (memo) lines.push("• 메모: " + memo);
             return lines.join("\n");
         }
+
+        // ================= 실사풍 항공뷰 범고래 유영 엔진 (Canvas 2D) =================
+        function isOrcaTriggerName(txt) {
+            if (!txt) return false;
+            var s = String(txt);
+            return s.includes('범고래') || s.includes('고래') || s.includes('바다') || s.includes('동해') || s.includes('해양') || s.includes('오션');
+        }
+
+        function hasActiveOrcaForKey(sourceKey) {
+            if (!sourceKey) return false;
+            for (var i = 0; i < window.activeOrcaPods.length; i++) {
+                if (window.activeOrcaPods[i].sourceKey === sourceKey) return true;
+            }
+            return false;
+        }
+
+        function clearAllOrcaEffects() {
+            window.activeOrcaPods = [];
+            window.orcaWakeParticles = [];
+            window.orcaSpoutParticles = [];
+            if (window._orcaAnimFrameId) {
+                cancelAnimationFrame(window._orcaAnimFrameId);
+                window._orcaAnimFrameId = null;
+            }
+            var cvs = document.getElementById('orca-canvas');
+            if (cvs) {
+                var ctx = cvs.getContext('2d');
+                if (ctx) ctx.clearRect(0, 0, cvs.width, cvs.height);
+            }
+        }
+
+        // 범고래 수직 항공뷰 반폭(Half-width) 해부학 프로파일 (u: 0=주둥이 끝 ~ 1=꼬리 갈라짐 홈)
+        const ORCA_PROFILE_STATIONS = [
+            [0.00, 0.032],
+            [0.05, 0.078],
+            [0.12, 0.116],
+            [0.22, 0.142],
+            [0.34, 0.138],
+            [0.48, 0.114],
+            [0.62, 0.082],
+            [0.76, 0.048],
+            [0.89, 0.023],
+            [1.00, 0.011]
+        ];
+
+        function getOrcaHalfWidthRatio(u) {
+            var clamped = Math.max(0, Math.min(1, u));
+            for (var i = 0; i < ORCA_PROFILE_STATIONS.length - 1; i++) {
+                var a = ORCA_PROFILE_STATIONS[i];
+                var b = ORCA_PROFILE_STATIONS[i + 1];
+                if (clamped >= a[0] && clamped <= b[0]) {
+                    var f = (clamped - a[0]) / Math.max(0.0001, b[0] - a[0]);
+                    // 코사인 보간으로 매끄러운 유선형 곡선 생성
+                    var smoothF = (1 - Math.cos(f * Math.PI)) * 0.5;
+                    return a[1] + (b[1] - a[1]) * smoothF;
+                }
+            }
+            return 0.012;
+        }
+
+        // 수심 프로파일: 0.0(수면 돌파) ~ 1.0(심해 잠수) — 자연스러운 2회 부상·호흡 사이클
+        function getOrcaDepthAtProgress(t) {
+            if (t < 0.13) {
+                var k = t / 0.13;
+                return 1.0 - (1 - Math.cos(k * Math.PI)) * 0.5;
+            } else if (t < 0.37) {
+                return 0.0; // 1차 수면 유영 및 호흡
+            } else if (t < 0.52) {
+                // 얕은 청록빛 수면 아래 유영 (수심 약 2m 연출)
+                var m = (t - 0.37) / 0.15;
+                return Math.sin(m * Math.PI) * 0.46;
+            } else if (t < 0.77) {
+                return 0.0; // 2차 수면 부상 및 호흡
+            } else {
+                var d = (t - 0.77) / 0.23;
+                return (1 - Math.cos(Math.min(1, d) * Math.PI)) * 0.5;
+            }
+        }
+
+        function evalCubicBezier2D(p0, p1, p2, p3, t) {
+            var inv = 1 - t;
+            var b0 = inv * inv * inv;
+            var b1 = 3 * inv * inv * t;
+            var b2 = 3 * inv * t * t;
+            var b3 = t * t * t;
+            return {
+                x: b0 * p0.x + b1 * p1.x + b2 * p2.x + b3 * p3.x,
+                y: b0 * p0.y + b1 * p1.y + b2 * p2.y + b3 * p3.y
+            };
+        }
+
+        function buildBezierArcTable(p0, p1, p2, p3) {
+            var steps = 48;
+            var pts = [];
+            var cum = [0];
+            var total = 0;
+            for (var i = 0; i <= steps; i++) {
+                var pt = evalCubicBezier2D(p0, p1, p2, p3, i / steps);
+                pts.push(pt);
+                if (i > 0) {
+                    total += Math.hypot(pt.x - pts[i - 1].x, pt.y - pts[i - 1].y);
+                    cum.push(total);
+                }
+            }
+            if (total < 2) return null;
+
+            function tangentBetween(a, b) {
+                var dx = b.x - a.x;
+                var dy = b.y - a.y;
+                var l = Math.hypot(dx, dy);
+                if (l < 0.0001) return { tx: 1, ty: 0 };
+                return { tx: dx / l, ty: dy / l };
+            }
+
+            return {
+                pts: pts,
+                cum: cum,
+                total: total,
+                startTan: tangentBetween(pts[0], pts[2]),
+                endTan: tangentBetween(pts[steps - 2], pts[steps])
+            };
+        }
+
+        function sampleArcTable(table, s) {
+            if (s <= 0) {
+                return {
+                    x: table.pts[0].x + table.startTan.tx * s,
+                    y: table.pts[0].y + table.startTan.ty * s,
+                    tx: table.startTan.tx,
+                    ty: table.startTan.ty
+                };
+            }
+            if (s >= table.total) {
+                var extra = s - table.total;
+                var last = table.pts[table.pts.length - 1];
+                return {
+                    x: last.x + table.endTan.tx * extra,
+                    y: last.y + table.endTan.ty * extra,
+                    tx: table.endTan.tx,
+                    ty: table.endTan.ty
+                };
+            }
+            var cum = table.cum;
+            var lo = 0;
+            var hi = cum.length - 1;
+            while (lo < hi - 1) {
+                var mid = (lo + hi) >> 1;
+                if (cum[mid] <= s) lo = mid;
+                else hi = mid;
+            }
+            var segLen = Math.max(0.0001, cum[hi] - cum[lo]);
+            var ratio = (s - cum[lo]) / segLen;
+            var A = table.pts[lo];
+            var B = table.pts[hi];
+            var dx = B.x - A.x;
+            var dy = B.y - A.y;
+            var dLen = Math.hypot(dx, dy);
+            var tx = dLen > 0.0001 ? dx / dLen : table.startTan.tx;
+            var ty = dLen > 0.0001 ? dy / dLen : table.startTan.ty;
+            return {
+                x: A.x + dx * ratio,
+                y: A.y + dy * ratio,
+                tx: tx,
+                ty: ty
+            };
+        }
+
+        function spawnBlowholeSpout(latlng, forwardAngleRad, scaleFactor, nowMs) {
+            var count = 26;
+            for (var i = 0; i < count; i++) {
+                var spread = (Math.random() - 0.5) * 1.15;
+                var dir = forwardAngleRad + Math.PI + spread; // 숨구멍 뒤쪽·위쪽으로 퍼지는 물안개
+                var speedPx = (10 + Math.random() * 28) * scaleFactor;
+                window.orcaSpoutParticles.push({
+                    latlng: latlng,
+                    vx: Math.cos(dir) * speedPx,
+                    vy: Math.sin(dir) * speedPx - (4 + Math.random() * 10) * scaleFactor,
+                    r0: Math.max(0.8, (1.4 + Math.random() * 2.2) * scaleFactor),
+                    r1: Math.max(2.5, (5.5 + Math.random() * 8.5) * scaleFactor),
+                    born: nowMs,
+                    life: 950 + Math.random() * 650
+                });
+            }
+        }
+
+        function spawnSurfaceWake(latlng, headingRad, widthPx, isFoam, nowMs) {
+            if (window.orcaWakeParticles.length > 260) window.orcaWakeParticles.shift();
+            window.orcaWakeParticles.push({
+                latlng: latlng,
+                angle: headingRad,
+                rStart: Math.max(1.0, widthPx * (isFoam ? 0.22 : 0.45)),
+                rEnd: Math.max(3.0, widthPx * (isFoam ? 0.85 : 2.35)),
+                isFoam: !!isFoam,
+                offsetX: isFoam ? (Math.random() - 0.5) * widthPx * 0.35 : 0,
+                offsetY: isFoam ? (Math.random() - 0.5) * widthPx * 0.35 : 0,
+                born: nowMs,
+                life: isFoam ? (1200 + Math.random() * 700) : (2100 + Math.random() * 700)
+            });
+        }
+
+        function drawSmoothClosedContour(ctx, pts) {
+            if (!pts || pts.length < 3) return;
+            var n = pts.length;
+            ctx.beginPath();
+            var mid0x = (pts[n - 1].x + pts[0].x) * 0.5;
+            var mid0y = (pts[n - 1].y + pts[0].y) * 0.5;
+            ctx.moveTo(mid0x, mid0y);
+            for (var i = 0; i < n; i++) {
+                var next = pts[(i + 1) % n];
+                var mx = (pts[i].x + next.x) * 0.5;
+                var my = (pts[i].y + next.y) * 0.5;
+                ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+            }
+            ctx.closePath();
+        }
+
+        function drawRealisticTopDownOrca(ctx, arcTable, headS, bodyLen, depth, beatPhase, lateralOffsetPx) {
+            var visibility = Math.max(0, Math.min(1, 1 - Math.pow(depth, 1.85) * 0.92));
+            if (visibility <= 0.02 || bodyLen < 8) return null;
+
+            var numNodes = 20;
+            var spine = [];
+            var leftSide = [];
+            var rightSide = [];
+
+            for (var i = 0; i <= numNodes; i++) {
+                var u = i / numNodes; // 0 = 주둥이, 1 = 꼬리 끝
+                var sample = sampleArcTable(arcTable, headS - u * bodyLen);
+                var nx = -sample.ty;
+                var ny = sample.tx;
+
+                // 유영 리듬에 따른 미세한 척추 탄성 곡선
+                var sway = Math.sin(beatPhase * 0.5 - u * 2.1) * (bodyLen * 0.014) * (u * u);
+                var cx = sample.x + nx * (lateralOffsetPx + sway);
+                var cy = sample.y + ny * (lateralOffsetPx + sway);
+                var hw = getOrcaHalfWidthRatio(u) * bodyLen;
+
+                spine.push({ x: cx, y: cy, tx: sample.tx, ty: sample.ty, nx: nx, ny: ny, hw: hw, u: u });
+                rightSide.push({ x: cx + nx * hw, y: cy + ny * hw });
+                leftSide.push({ x: cx - nx * hw, y: cy - ny * hw });
+            }
+
+            // 전체 몸통 외곽선 점 배열 구성
+            var nose = spine[0];
+            var contour = [];
+            contour.push({ x: nose.x + nose.tx * (bodyLen * 0.022), y: nose.y + nose.ty * (bodyLen * 0.022) });
+            for (var r = 0; r <= numNodes; r++) contour.push(rightSide[r]);
+            for (var l = numNodes; l >= 0; l--) contour.push(leftSide[l]);
+
+            var verticalStroke = Math.sin(beatPhase); // 상하 꼬리 추진 (-1 ~ +1)
+
+            ctx.save();
+            ctx.globalAlpha = visibility;
+
+            // 1. 해저 투영 그림자 (입체감 부여)
+            var shOffX = bodyLen * 0.055 * (1 + depth * 0.6);
+            var shOffY = bodyLen * 0.075 * (1 + depth * 0.6);
+            ctx.save();
+            ctx.translate(shOffX, shOffY);
+            drawSmoothClosedContour(ctx, contour);
+            ctx.fillStyle = "rgba(2, 8, 23, " + (0.30 * (1 - depth * 0.4)).toFixed(3) + ")";
+            ctx.fill();
+            ctx.restore();
+
+            // 2. 수중 청록빛 산란 후광 (바닷물과 자연스럽게 어우러지는 효과)
+            var midNode = spine[6];
+            var glowRad = Math.max(2, bodyLen * 0.36);
+            var glowGrad = ctx.createRadialGradient(midNode.x, midNode.y, glowRad * 0.15, midNode.x, midNode.y, glowRad);
+            glowGrad.addColorStop(0, "rgba(14, 165, 233, " + (0.16 * (0.4 + depth * 0.6)).toFixed(3) + ")");
+            glowGrad.addColorStop(1, "rgba(14, 165, 233, 0)");
+            ctx.fillStyle = glowGrad;
+            ctx.beginPath();
+            ctx.arc(midNode.x, midNode.y, glowRad, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 3. 범고래 특유의 넓고 둥근 부채꼴 가슴지느러미 (Pectoral Flippers)
+            var chest = spine[5]; // u = 0.25 부근
+            var chestAngle = Math.atan2(chest.ty, chest.tx);
+            var finFlex = verticalStroke * 0.06;
+            [-1, 1].forEach(function(sideSign) {
+                ctx.save();
+                ctx.translate(chest.x + chest.nx * chest.hw * 0.72 * sideSign, chest.y + chest.ny * chest.hw * 0.72 * sideSign);
+                ctx.rotate(chestAngle + sideSign * (2.18 + finFlex));
+                var fLen = bodyLen * 0.195;
+                var fWid = bodyLen * 0.078;
+                ctx.beginPath();
+                ctx.moveTo(0, -fWid * 0.35);
+                ctx.bezierCurveTo(fLen * 0.45, -fWid * 0.95, fLen * 1.02, -fWid * 0.65, fLen, fWid * 0.08);
+                ctx.bezierCurveTo(fLen * 0.95, fWid * 0.75, fLen * 0.38, fWid * 0.65, 0, fWid * 0.35);
+                ctx.closePath();
+                ctx.fillStyle = "#0a0f1c";
+                ctx.fill();
+                if (depth > 0.03) {
+                    ctx.fillStyle = "rgba(8, 105, 142, " + Math.min(0.80, depth * 0.82).toFixed(3) + ")";
+                    ctx.fill();
+                }
+                ctx.restore();
+            });
+
+            // 4. 수평 꼬리지느러미 (Horizontal Tail Flukes - 상하 추진 원근 반영)
+            var tailBase = spine[numNodes - 1];
+            var tailTip = spine[numNodes];
+            var tailAngle = Math.atan2(tailTip.ty, tailTip.tx);
+            var flukeSpan = bodyLen * 0.162 * (1 + 0.075 * verticalStroke);
+            var flukeSweep = bodyLen * 0.105 * (1 - 0.06 * verticalStroke);
+
+            ctx.save();
+            ctx.translate(tailBase.x, tailBase.y);
+            ctx.rotate(tailAngle);
+            ctx.beginPath();
+            ctx.moveTo(bodyLen * 0.02, 0);
+            // 오른쪽 꼬리 날개
+            ctx.bezierCurveTo(-flukeSweep * 0.15, flukeSpan * 0.45, -flukeSweep * 0.55, flukeSpan * 0.95, -flukeSweep * 0.95, flukeSpan);
+            ctx.bezierCurveTo(-flukeSweep * 1.05, flukeSpan * 0.62, -flukeSweep * 0.82, flukeSpan * 0.22, -flukeSweep * 0.68, 0);
+            // 중앙 V-홈(Notch) 거쳐 왼쪽 꼬리 날개
+            ctx.bezierCurveTo(-flukeSweep * 0.82, -flukeSpan * 0.22, -flukeSweep * 1.05, -flukeSpan * 0.62, -flukeSweep * 0.95, -flukeSpan);
+            ctx.bezierCurveTo(-flukeSweep * 0.55, -flukeSpan * 0.95, -flukeSweep * 0.15, -flukeSpan * 0.45, bodyLen * 0.02, 0);
+            ctx.closePath();
+            ctx.fillStyle = "#090e1a";
+            ctx.fill();
+            if (depth > 0.03) {
+                ctx.fillStyle = "rgba(8, 105, 142, " + Math.min(0.80, depth * 0.82).toFixed(3) + ")";
+                ctx.fill();
+            }
+            ctx.restore();
+
+            // 5. 유선형 몸통 본체 및 고유 흑백 무늬 (클리핑으로 곡선 완벽 밀착)
+            ctx.save();
+            drawSmoothClosedContour(ctx, contour);
+            ctx.fillStyle = "#080c16";
+            ctx.fill();
+            ctx.clip();
+
+            // 5-1. 뒷옆구리 하단 흰색 배 무늬 살짝 비침 (Rear Ventral Flank Patch)
+            var flankNode = spine[13]; // u = 0.65
+            var flankAng = Math.atan2(flankNode.ty, flankNode.tx);
+            [-1, 1].forEach(function(sideSign) {
+                ctx.save();
+                ctx.translate(flankNode.x + flankNode.nx * flankNode.hw * 0.94 * sideSign, flankNode.y + flankNode.ny * flankNode.hw * 0.94 * sideSign);
+                ctx.rotate(flankAng);
+                ctx.beginPath();
+                ctx.ellipse(0, 0, Math.max(0.5, bodyLen * 0.085), Math.max(0.4, flankNode.hw * 0.34), 0, 0, Math.PI * 2);
+                ctx.fillStyle = "rgba(248, 250, 252, 0.86)";
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // 5-2. 범고래 상징: 양쪽 선명한 흰색 눈 패치 (White Eye Patches)
+            var eyeNode = spine[3]; // u = 0.15
+            var eyeAng = Math.atan2(eyeNode.ty, eyeNode.tx);
+            [-1, 1].forEach(function(sideSign) {
+                ctx.save();
+                ctx.translate(eyeNode.x + eyeNode.nx * eyeNode.hw * 0.72 * sideSign, eyeNode.y + eyeNode.ny * eyeNode.hw * 0.72 * sideSign);
+                ctx.rotate(eyeAng - sideSign * 0.08);
+                ctx.beginPath();
+                ctx.ellipse(0, 0, Math.max(0.5, bodyLen * 0.052), Math.max(0.4, eyeNode.hw * 0.28), 0, 0, Math.PI * 2);
+                ctx.fillStyle = "#f8fafc";
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // 5-3. 등지느러미 뒤 회백색 안장 무늬 (Dorsal Saddle Patch)
+            var saddleNode = spine[10]; // u = 0.50
+            var saddleAng = Math.atan2(saddleNode.ty, saddleNode.tx);
+            [-1, 1].forEach(function(sideSign) {
+                ctx.save();
+                ctx.translate(saddleNode.x + saddleNode.nx * saddleNode.hw * 0.30 * sideSign, saddleNode.y + saddleNode.ny * saddleNode.hw * 0.30 * sideSign);
+                ctx.rotate(saddleAng + sideSign * 0.12);
+                ctx.beginPath();
+                ctx.ellipse(0, 0, Math.max(0.5, bodyLen * 0.062), Math.max(0.4, saddleNode.hw * 0.27), 0, 0, Math.PI * 2);
+                ctx.fillStyle = "rgba(216, 226, 238, 0.66)";
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // 5-4. 수면 부상 시 물기 머금은 등줄기 태양 반사광
+            if (depth < 0.35) {
+                var sheenAlpha = (1 - depth / 0.35) * 0.24;
+                ctx.beginPath();
+                ctx.moveTo(spine[1].x, spine[1].y);
+                for (var sIdx = 2; sIdx <= 11; sIdx++) {
+                    ctx.lineTo(spine[sIdx].x, spine[sIdx].y);
+                }
+                ctx.strokeStyle = "rgba(224, 242, 254, " + sheenAlpha.toFixed(3) + ")";
+                ctx.lineWidth = Math.max(1, bodyLen * 0.045);
+                ctx.lineCap = "round";
+                ctx.stroke();
+            }
+
+            // 5-5. 잠수 깊이에 따른 청록빛 해수 투과 필터 (수면 아래 실사감 핵심)
+            if (depth > 0.02) {
+                ctx.fillStyle = "rgba(8, 105, 142, " + Math.min(0.84, depth * 0.86).toFixed(3) + ")";
+                ctx.fillRect(
+                    nose.x - bodyLen * 1.5,
+                    nose.y - bodyLen * 1.5,
+                    bodyLen * 3,
+                    bodyLen * 3
+                );
+            }
+            ctx.restore(); // 몸통 클리핑 해제
+
+            // 6. 우뚝 솟은 등지느러미 (Tall Dorsal Fin) & 측면 그림자
+            if (depth < 0.72) {
+                var dFront = spine[7];  // u = 0.35
+                var dMid   = spine[8];  // u = 0.40
+                var dBack  = spine[10]; // u = 0.50
+                var finAlpha = Math.max(0, 1 - depth / 0.72);
+
+                // 등지느러미 측면 드리움 그림자
+                ctx.beginPath();
+                ctx.moveTo(dFront.x, dFront.y);
+                ctx.quadraticCurveTo(
+                    dMid.x + dMid.nx * (bodyLen * 0.085),
+                    dMid.y + dMid.ny * (bodyLen * 0.085),
+                    dBack.x, dBack.y
+                );
+                ctx.closePath();
+                ctx.fillStyle = "rgba(2, 6, 23, " + (0.50 * finAlpha).toFixed(3) + ")";
+                ctx.fill();
+
+                // 등지느러미 날렵한 능선
+                ctx.beginPath();
+                ctx.moveTo(dFront.x, dFront.y);
+                ctx.quadraticCurveTo(
+                    dMid.x + dMid.nx * (bodyLen * 0.028),
+                    dMid.y + dMid.ny * (bodyLen * 0.028),
+                    dBack.x, dBack.y
+                );
+                ctx.strokeStyle = "#020617";
+                ctx.lineWidth = Math.max(1.5, bodyLen * 0.028);
+                ctx.lineCap = "round";
+                ctx.stroke();
+
+                if (depth < 0.22) {
+                    ctx.strokeStyle = "rgba(240, 249, 255, " + ((1 - depth / 0.22) * 0.45).toFixed(3) + ")";
+                    ctx.lineWidth = Math.max(0.8, bodyLen * 0.01);
+                    ctx.stroke();
+                }
+            }
+
+            // 7. 수면 돌파 시 머리 앞 V자 하얀 물보라 테두리 (Bow Foam)
+            if (depth < 0.20) {
+                var bowAlpha = (1 - depth / 0.20) * 0.65;
+                ctx.beginPath();
+                ctx.moveTo(leftSide[3].x - spine[3].nx * 1.5, leftSide[3].y - spine[3].ny * 1.5);
+                ctx.quadraticCurveTo(
+                    nose.x + nose.tx * (bodyLen * 0.045),
+                    nose.y + nose.ty * (bodyLen * 0.045),
+                    rightSide[3].x + spine[3].nx * 1.5,
+                    rightSide[3].y + spine[3].ny * 1.5
+                );
+                ctx.strokeStyle = "rgba(240, 249, 255, " + bowAlpha.toFixed(3) + ")";
+                ctx.lineWidth = Math.max(1.0, bodyLen * 0.018);
+                ctx.lineCap = "round";
+                ctx.stroke();
+            }
+
+            ctx.restore();
+
+            return {
+                blowholePt: spine[3],
+                bowPt: spine[1],
+                tailPt: spine[numNodes],
+                headingRad: Math.atan2(nose.ty, nose.tx),
+                verticalStroke: verticalStroke
+            };
+        }
+
+        function renderOrcaAnimationFrame(nowMs) {
+            var canvas = document.getElementById('orca-canvas');
+            var appEl = document.getElementById('app-container');
+            if (!canvas || !appEl || !map) {
+                window._orcaAnimFrameId = null;
+                return;
+            }
+
+            var w = appEl.clientWidth;
+            var h = appEl.clientHeight;
+            if (w <= 0 || h <= 0) {
+                window._orcaAnimFrameId = requestAnimationFrame(renderOrcaAnimationFrame);
+                return;
+            }
+
+            var dpr = Math.min(window.devicePixelRatio || 1, 2);
+            if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+                canvas.width = Math.floor(w * dpr);
+                canvas.height = Math.floor(h * dpr);
+            }
+
+            var ctx = canvas.getContext('2d');
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, w, h);
+
+            var curZoom = map.getZoom();
+
+            // 1) 수면 물결(V-Wake) 및 꼬리 하얀 포말 렌더링
+            for (var wi = window.orcaWakeParticles.length - 1; wi >= 0; wi--) {
+                var wp = window.orcaWakeParticles[wi];
+                var age = nowMs - wp.born;
+                if (age >= wp.life) {
+                    window.orcaWakeParticles.splice(wi, 1);
+                    continue;
+                }
+                var prog = age / wp.life;
+                var pt = map.latLngToContainerPoint(wp.latlng);
+                var r = Math.max(0.5, wp.rStart + (wp.rEnd - wp.rStart) * prog);
+                var alpha = Math.max(0, (1 - prog) * (wp.isFoam ? 0.52 : 0.36));
+
+                ctx.save();
+                ctx.translate(pt.x + wp.offsetX, pt.y + wp.offsetY);
+                if (wp.isFoam) {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, r * 0.45, 0, Math.PI * 2);
+                    ctx.fillStyle = "rgba(240, 249, 255, " + alpha.toFixed(3) + ")";
+                    ctx.fill();
+                } else {
+                    ctx.rotate(wp.angle);
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, Math.max(0.5, r * 1.15), Math.max(0.5, r * 0.72), 0, 0, Math.PI * 2);
+                    ctx.strokeStyle = "rgba(224, 242, 254, " + alpha.toFixed(3) + ")";
+                    ctx.lineWidth = 1.3;
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+
+            // 2) 범고래 가족(어미 + 새끼) 본체 렌더링
+            for (var pi = window.activeOrcaPods.length - 1; pi >= 0; pi--) {
+                var pod = window.activeOrcaPods[pi];
+                var elapsed = nowMs - pod.startTime;
+                var t = elapsed / pod.duration;
+                if (t >= 1) {
+                    window.activeOrcaPods.splice(pi, 1);
+                    continue;
+                }
+
+                var p0 = map.latLngToContainerPoint(pod.geoBezier[0]);
+                var p1 = map.latLngToContainerPoint(pod.geoBezier[1]);
+                var p2 = map.latLngToContainerPoint(pod.geoBezier[2]);
+                var p3 = map.latLngToContainerPoint(pod.geoBezier[3]);
+
+                var arcTable = buildBezierArcTable(p0, p1, p2, p3);
+                if (!arcTable) continue;
+
+                // 줌 레벨 변경에 자연스럽게 반응하되 너무 작거나 거대해지지 않게 보정
+                var zoomScale = Math.max(0.50, Math.min(2.1, Math.pow(2, (curZoom - pod.baseZoom) * 0.65)));
+                var adultLen = 106 * zoomScale;
+                var calfLen  = 60 * zoomScale;
+
+                var headS = t * arcTable.total;
+                var elapsedSec = elapsed / 1000;
+
+                // --- 어미 범고래 ---
+                var adultDepth = getOrcaDepthAtProgress(t);
+                var adultInfo = drawRealisticTopDownOrca(
+                    ctx, arcTable, headS, adultLen, adultDepth, elapsedSec * 4.4 + pod.phaseSeed, 0
+                );
+
+                if (adultInfo) {
+                    // 어미 수면 파문 및 꼬리 물거품 생성
+                    if (adultDepth < 0.24 && nowMs - pod.lastWakeAdult > 95) {
+                        pod.lastWakeAdult = nowMs;
+                        var bowLL = map.containerPointToLatLng([adultInfo.bowPt.x, adultInfo.bowPt.y]);
+                        spawnSurfaceWake(bowLL, adultInfo.headingRad, adultLen * 0.28, false, nowMs);
+                        if (adultInfo.verticalStroke > 0.35) {
+                            var tailLL = map.containerPointToLatLng([adultInfo.tailPt.x, adultInfo.tailPt.y]);
+                            spawnSurfaceWake(tailLL, adultInfo.headingRad, adultLen * 0.20, true, nowMs);
+                        }
+                    }
+                    // 어미 1차·2차 수면 부상 호흡 물줄기(Blowhole Spout) 분사
+                    if (!pod.spout1Done && t >= 0.16 && adultDepth < 0.08) {
+                        pod.spout1Done = true;
+                        var bhLL1 = map.containerPointToLatLng([adultInfo.blowholePt.x, adultInfo.blowholePt.y]);
+                        spawnBlowholeSpout(bhLL1, adultInfo.headingRad, zoomScale, nowMs);
+                    }
+                    if (!pod.spout2Done && t >= 0.55 && adultDepth < 0.08) {
+                        pod.spout2Done = true;
+                        var bhLL2 = map.containerPointToLatLng([adultInfo.blowholePt.x, adultInfo.blowholePt.y]);
+                        spawnBlowholeSpout(bhLL2, adultInfo.headingRad, zoomScale, nowMs);
+                    }
+                }
+
+                // --- 새끼 범고래 (어미 뒤편 옆에서 바짝 따라 헤엄침) ---
+                var calfT = Math.max(0, Math.min(1, t - 0.045));
+                if (t > 0.04) {
+                    var calfDepth = getOrcaDepthAtProgress(calfT);
+                    var calfHeadS = headS - adultLen * 0.36;
+                    var calfLateral = adultLen * 0.26 * pod.calfSide;
+                    var calfInfo = drawRealisticTopDownOrca(
+                        ctx, arcTable, calfHeadS, calfLen, calfDepth, elapsedSec * 5.6 + pod.phaseSeed + 1.3, calfLateral
+                    );
+                    if (calfInfo) {
+                        if (calfDepth < 0.24 && nowMs - pod.lastWakeCalf > 120) {
+                            pod.lastWakeCalf = nowMs;
+                            var cBowLL = map.containerPointToLatLng([calfInfo.bowPt.x, calfInfo.bowPt.y]);
+                            spawnSurfaceWake(cBowLL, calfInfo.headingRad, calfLen * 0.26, false, nowMs);
+                        }
+                        if (!pod.calfSpoutDone && t >= 0.21 && calfDepth < 0.08) {
+                            pod.calfSpoutDone = true;
+                            var cBhLL = map.containerPointToLatLng([calfInfo.blowholePt.x, calfInfo.blowholePt.y]);
+                            spawnBlowholeSpout(cBhLL, calfInfo.headingRad, zoomScale * 0.65, nowMs);
+                        }
+                    }
+                }
+            }
+
+            // 3) 숨구멍 물안개(Blowhole Mist Spray) 최상단 렌더링
+            for (var si = window.orcaSpoutParticles.length - 1; si >= 0; si--) {
+                var sp = window.orcaSpoutParticles[si];
+                var sAge = nowMs - sp.born;
+                if (sAge >= sp.life) {
+                    window.orcaSpoutParticles.splice(si, 1);
+                    continue;
+                }
+                var sProg = sAge / sp.life;
+                var easeOut = 1 - Math.pow(1 - sProg, 2.2);
+                var basePt = map.latLngToContainerPoint(sp.latlng);
+                var px = basePt.x + sp.vx * easeOut;
+                var py = basePt.y + sp.vy * easeOut;
+                var rad = Math.max(0.5, sp.r0 + (sp.r1 - sp.r0) * easeOut);
+                var sAlpha = Math.max(0, (1 - sProg) * 0.72);
+
+                var mGrad = ctx.createRadialGradient(px, py, 0, px, py, rad);
+                mGrad.addColorStop(0, "rgba(255, 255, 255, " + sAlpha.toFixed(3) + ")");
+                mGrad.addColorStop(1, "rgba(224, 242, 254, 0)");
+                ctx.fillStyle = mGrad;
+                ctx.beginPath();
+                ctx.arc(px, py, rad, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 남은 범고래나 물결 입자가 있을 때만 루프 유지 (평소에는 CPU 점유율 0%)
+            if (window.activeOrcaPods.length > 0 || window.orcaWakeParticles.length > 0 || window.orcaSpoutParticles.length > 0) {
+                window._orcaAnimFrameId = requestAnimationFrame(renderOrcaAnimationFrame);
+            } else {
+                window._orcaAnimFrameId = null;
+            }
+        }
+
+        window.spawnOrcaPod = function(originLatLng, sourceKey) {
+            if (!map || !originLatLng) return;
+
+            // 동시 출몰 수 제한 (최대 3무리의 가족까지 쾌적하게 유지)
+            if (window.activeOrcaPods.length >= 3) {
+                window.activeOrcaPods.shift();
+            }
+
+            var centerPt = map.latLngToContainerPoint(originLatLng);
+            var heading = Math.random() * Math.PI * 2;
+            var curveBend = (Math.random() < 0.5 ? 1 : -1) * (65 + Math.random() * 45);
+            var halfSpan = 250;
+
+            var cosH = Math.cos(heading);
+            var sinH = Math.sin(heading);
+            var nx = -sinH;
+            var ny = cosH;
+
+            // 클릭 지점 바로 옆 바다를 우아한 곡선으로 가로지르는 4개 제어점 생성
+            var pt0 = L.point(centerPt.x - cosH * halfSpan + nx * (curveBend * 0.35), centerPt.y - sinH * halfSpan + ny * (curveBend * 0.35));
+            var pt1 = L.point(centerPt.x - cosH * (halfSpan * 0.33) - nx * (curveBend * 0.55), centerPt.y - sinH * (halfSpan * 0.33) - ny * (curveBend * 0.55));
+            var pt2 = L.point(centerPt.x + cosH * (halfSpan * 0.33) - nx * (curveBend * 0.45), centerPt.y + sinH * (halfSpan * 0.33) - ny * (curveBend * 0.45));
+            var pt3 = L.point(centerPt.x + cosH * halfSpan + nx * (curveBend * 0.40), centerPt.y + sinH * halfSpan + ny * (curveBend * 0.40));
+
+            window.activeOrcaPods.push({
+                sourceKey: sourceKey || null,
+                geoBezier: [
+                    map.containerPointToLatLng(pt0),
+                    map.containerPointToLatLng(pt1),
+                    map.containerPointToLatLng(pt2),
+                    map.containerPointToLatLng(pt3)
+                ],
+                baseZoom: map.getZoom(),
+                startTime: performance.now(),
+                duration: 12500, // 12.5초 동안 유유히 유영
+                phaseSeed: Math.random() * Math.PI * 2,
+                calfSide: Math.random() < 0.5 ? 1 : -1,
+                lastWakeAdult: 0,
+                lastWakeCalf: 0,
+                spout1Done: false,
+                spout2Done: false,
+                calfSpoutDone: false
+            });
+
+            if (!window._orcaAnimFrameId) {
+                window._orcaAnimFrameId = requestAnimationFrame(renderOrcaAnimationFrame);
+            }
+        };
 
         window.currentOtterMarker = null;
 
@@ -1462,6 +2170,9 @@
                         var grp = (c === 'lamp-on' || c === 'lamp-off') ? 'lamp' : (activeFilters[c] !== undefined ? c : 'blue');
                         if (!activeFilters[grp]) setFilterState(grp, true);
                         map.setView(m.getLatLng(), 20); m.openPopup();
+                        if (isOrcaTriggerName(m.getTooltip().getContent())) {
+                            spawnOrcaPod(m.getLatLng(), key);
+                        }
                         if(window.innerWidth <= 1024) togglePanel(); return; 
                     }
                 }
@@ -1557,7 +2268,7 @@
                     var onBtn = document.createElement('button'); onBtn.innerText = "💡 켜기(ON)";
                     onBtn.style.padding = "8px 10px"; onBtn.style.margin = "0 4px"; onBtn.style.borderRadius = "6px"; onBtn.style.border = "none"; onBtn.style.backgroundColor = "#facc15"; onBtn.style.color = "#422006"; onBtn.style.fontWeight = "bold"; onBtn.style.cursor = "pointer";
                     var offBtn = document.createElement('button'); offBtn.innerText = "⚫ 끄기(OFF)";
-                    offBtn.style.padding = "8px 10px"; onBtn.style.margin = "0 4px"; onBtn.style.borderRadius = "6px"; onBtn.style.border = "none"; offBtn.style.backgroundColor = "#475569"; offBtn.style.color = "white"; offBtn.style.fontWeight = "bold"; offBtn.style.cursor = "pointer";
+                    offBtn.style.padding = "8px 10px"; offBtn.style.margin = "0 4px"; offBtn.style.borderRadius = "6px"; offBtn.style.border = "none"; offBtn.style.backgroundColor = "#475569"; offBtn.style.color = "white"; offBtn.style.fontWeight = "bold"; offBtn.style.cursor = "pointer";
 
                     onBtn.onclick = function() { 
                         marker.setIcon(icons['lamp-on']); marker.customColor = 'lamp-on'; 
@@ -1626,8 +2337,40 @@
                     actionDiv.appendChild(dashBtn);
                 }
 
+                if (isOrcaTriggerName(nameText)) {
+                    var orcaBtn = document.createElement('button');
+                    orcaBtn.className = 'btn-orca';
+                    orcaBtn.innerText = "🐋 범고래 가족 유영 보기";
+                    orcaBtn.onclick = function() {
+                        marker.closePopup();
+                        spawnOrcaPod(marker.getLatLng(), dbKey);
+                    };
+                    actionDiv.appendChild(orcaBtn);
+                }
+
                 actionDiv.appendChild(moveBtn); popupContent.appendChild(actionDiv);
                 marker.bindPopup(popupContent);
+
+                // ★ 특정 마커(범고래·고래·바다·동해·해양·오션) 클릭 시 실사 범고래 출몰
+                marker.on('click', function() {
+                    if (window.isDrawingMode) return;
+                    var curLabel = (marker.getTooltip() && marker.getTooltip().getContent()) ? marker.getTooltip().getContent() : nameText;
+                    if (isOrcaTriggerName(curLabel)) {
+                        var alreadySwimmingHere = hasActiveOrcaForKey(dbKey);
+                        var hasBusinessApp = curLabel.includes('오렌지동') || curLabel.includes('그린동') || curLabel.includes('콘도') || curLabel.includes('대시보드') || curLabel.includes('시설관리');
+
+                        if (!alreadySwimmingHere) {
+                            spawnOrcaPod(marker.getLatLng(), dbKey);
+                        }
+
+                        // 순수 범고래 감상용 마커는 첫 클릭 시 팝업창이 바다를 가리지 않게 닫아주고,
+                        // 유영 도중 한 번 더 클릭하면 편집 팝업이 정상 열리도록 처리
+                        if (!hasBusinessApp && !alreadySwimmingHere) {
+                            setTimeout(function() { marker.closePopup(); }, 0);
+                            showToast("🐋 수면 위로 범고래 가족이 지나갑니다! (편집은 유영 중 마커 재클릭)");
+                        }
+                    }
+                });
 
                 marker.on('dragend', function(e) {
                     if(database) database.ref('markers/' + dbKey).update({ lat: marker.getLatLng().lat, lng: marker.getLatLng().lng });
@@ -1715,11 +2458,23 @@
                     return;
                 }
 
+                // PC에서 Shift + 클릭 시 마커 생성 없이 즉시 해당 해역에 범고래 출몰
+                if (e.originalEvent && e.originalEvent.shiftKey) {
+                    spawnOrcaPod(e.latlng, 'shift-ocean');
+                    showToast("🐋 클릭한 해역 위로 범고래 가족이 지나갑니다!");
+                    return;
+                }
+
                 // 일반 모드일 때는 기존 마커 생성 유지
-                var newName = prompt("지점 이름 입력\n(💡 '가로등', '오렌지동', '그린동', '콘도', '시설관리 대시보드' 등)");
+                var newName = prompt("지점 이름 입력\n(💡 '가로등', '오렌지동', '그린동', '콘도', '시설관리 대시보드', '범고래' 등)");
                 if (newName && newName.trim() !== "" && database) {
                     var initialColor = (newName.includes('가로등') || newName.includes('조명')) ? 'lamp-off' : 'blue'; 
-                    database.ref('markers').push().set({ lat: e.latlng.lat, lng: e.latlng.lng, text: newName, color: initialColor });
+                    database.ref('markers').push({ lat: e.latlng.lat, lng: e.latlng.lng, text: newName, color: initialColor }).then(function(newRef) {
+                        if (isOrcaTriggerName(newName)) {
+                            spawnOrcaPod(e.latlng, newRef.key);
+                            showToast("🐋 범고래 출몰 지점이 등록되었습니다! 마커를 누를 때마다 나타납니다.");
+                        }
+                    });
                 }
             });
         }
