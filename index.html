@@ -25,6 +25,7 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
     
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
 
     <style>
         @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
@@ -80,20 +81,31 @@
         #app-container { display: none; width: 100%; height: 100%; position: relative; }
         #map { height: 100%; width: 100%; z-index: 1; }
         
-        .filter-panel { position: absolute; top: 15px; left: 50%; transform: translateX(-50%); z-index: 9999; background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(8px); padding: 10px 20px; border-radius: 30px; box-shadow: 0 6px 20px rgba(0,0,0,0.15); display: flex; gap: 15px; border: 1px solid rgba(0,0,0,0.05); pointer-events: auto; }
-        .filter-item { display: flex; flex-direction: column; align-items: center; cursor: pointer; transition: all 0.2s ease; gap: 6px; pointer-events: auto; }
+        /* 측정 모드 활성화 시 마커/기존 도형 클릭 간섭 방지 */
+        #map.drawing-active { cursor: crosshair !important; }
+        #map.drawing-active .leaflet-marker-icon:not(.measure-vertex-icon),
+        #map.drawing-active .leaflet-tooltip,
+        #map.drawing-active .leaflet-overlay-pane path { pointer-events: none !important; }
+
+        .filter-panel { position: absolute; top: 15px; left: 50%; transform: translateX(-50%); z-index: 9999; background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(8px); padding: 10px 20px; border-radius: 30px; box-shadow: 0 6px 20px rgba(0,0,0,0.15); display: flex; gap: 15px; border: 1px solid rgba(0,0,0,0.05); pointer-events: auto; max-width: calc(100vw - 20px); box-sizing: border-box; overflow-x: auto; scrollbar-width: none; }
+        .filter-panel::-webkit-scrollbar { display: none; }
+        .filter-item { display: flex; flex-direction: column; align-items: center; cursor: pointer; transition: all 0.2s ease; gap: 6px; pointer-events: auto; flex-shrink: 0; }
         .filter-item:active { transform: scale(0.9); }
         .filter-item.off { opacity: 0.35; filter: grayscale(80%); }
         .filter-dot { width: 32px; height: 32px; border-radius: 50%; box-shadow: 0 2px 6px rgba(0,0,0,0.2); display: flex; justify-content: center; align-items: center; font-size: 16px; pointer-events: none; }
         .filter-text { font-size: 14px; font-weight: 800; color: #1e293b; white-space: nowrap; pointer-events: none; }
 
-        .info-panel { position: absolute; top: 15px; right: 15px; z-index: 1000; background: rgba(255, 255, 255, 0.97); backdrop-filter: blur(8px); padding: 20px; border-radius: 16px; box-shadow: 0 8px 32px rgba(0,0,0,0.12); width: 360px; box-sizing: border-box; }
+        .info-panel { position: absolute; top: 15px; right: 15px; z-index: 1005; background: rgba(255, 255, 255, 0.97); backdrop-filter: blur(8px); padding: 20px; border-radius: 16px; box-shadow: 0 8px 32px rgba(0,0,0,0.12); width: 360px; box-sizing: border-box; }
         .close-btn { position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; font-size: 16px; border-radius: 50%; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 1001; }
         .logout-btn { position: absolute; top: 15px; left: 15px; padding: 6px 12px; font-size: 13px; font-weight: 700; color: #ef4444; background: #fee2e2; border: 1px solid #fca5a5; border-radius: 6px; cursor: pointer; transition: all 0.2s; z-index: 1002; }
         .logout-btn:hover { background: #fecaca; }
 
-        .info-toggle-btn { position: absolute; top: 15px; right: 15px; z-index: 1000; background: rgba(255, 255, 255, 0.97); padding: 12px 18px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); font-weight: 800; font-size: 15px; cursor: pointer; display: none; align-items: center; }
+        .info-toggle-btn { position: absolute; top: 15px; right: 15px; z-index: 1000; background: rgba(255, 255, 255, 0.97); padding: 12px 18px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); font-weight: 800; font-size: 15px; cursor: pointer; display: none; align-items: center; color: #0f172a; }
         
+        /* 면적/거리 측정 진입 버튼 */
+        .measure-open-btn { position: absolute; top: 90px; left: 12px; z-index: 1000; background: #0f172a; color: #ffffff; padding: 12px 18px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.18); box-shadow: 0 6px 18px rgba(0,0,0,0.28); font-weight: 800; font-size: 14px; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: all 0.2s; font-family: inherit; }
+        .measure-open-btn:hover { background: #1e293b; transform: translateY(-1px); }
+
         .brand-logo-main { text-align: center; margin-bottom: 12px; margin-top: 25px; }
         .brand-logo-main img { max-height: 46px; width: auto; }
         .panel-title { margin: 0 0 16px 0; color: #1e293b; font-size: 18px; font-weight: 900; text-align: center; }
@@ -106,26 +118,84 @@
         .search-box input { flex: 1; padding: 12px 14px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 15px; outline: none; }
         .search-box button { padding: 0 18px; background: #3b82f6; color: white; border: none; border-radius: 8px; font-weight: 800; font-size: 15px; cursor: pointer; }
 
-        .dot-blue { background-color: #3b82f6; } .dot-red { background-color: #ef4444; } .dot-orange { background-color: #f97316; } .dot-green { background-color: #22c55e; } .dot-lamp { background-color: #1e293b; color: white; }
+        .dot-blue { background-color: #3b82f6; } .dot-red { background-color: #ef4444; } .dot-orange { background-color: #f97316; } .dot-green { background-color: #22c55e; } .dot-lamp { background-color: #1e293b; color: white; } .dot-shape { background-color: #6366f1; color: white; }
         
-        .action-btns { display: flex; gap: 10px; margin-top: 18px; border-top: 1px solid #e2e8f0; padding-top: 18px; }
-        .action-btn { flex: 1; padding: 14px 0; color: white; border: none; border-radius: 8px; font-size: 15px; font-weight: 800; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 6px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
-        .btn-excel { background-color: #10b981; } .btn-print { background-color: #475569; }
+        .action-btns { display: flex; gap: 10px; margin-top: 14px; border-top: 1px solid #e2e8f0; padding-top: 14px; }
+        .action-btn { flex: 1; padding: 13px 0; color: white; border: none; border-radius: 8px; font-size: 14px; font-weight: 800; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 6px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); font-family: inherit; }
+        .btn-excel { background-color: #10b981; } .btn-print { background-color: #475569; } .btn-measure-panel { background-color: #6366f1; width: 100%; margin-top: 12px; padding: 13px 0; }
 
         .guide-list { margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.6; }
-        .guide-list li { position: relative; padding-left: 16px; margin-bottom: 8px; font-weight: 500;}
+        .guide-list li { position: relative; padding-left: 16px; margin-bottom: 6px; font-weight: 500;}
         .guide-list li::before { content: "•"; position: absolute; left: 0; top: 0; color: #94a3b8; font-weight: bold; font-size: 18px; }
 
         .custom-tooltip { background: rgba(15, 23, 42, 0.6) !important; border: none !important; color: white; font-weight: 500 !important; border-radius: 30px !important; font-size: 15px !important; padding: 6px 14px !important; box-shadow: 0 4px 10px rgba(0,0,0,0.2) !important; backdrop-filter: blur(4px); white-space: nowrap; letter-spacing: -0.3px; }
+        .shape-tooltip { background: rgba(15, 23, 42, 0.82) !important; border: 1px solid rgba(255,255,255,0.35) !important; color: #f8fafc !important; font-weight: 700 !important; border-radius: 8px !important; font-size: 13px !important; padding: 4px 10px !important; box-shadow: 0 4px 12px rgba(0,0,0,0.35) !important; text-align: center; line-height: 1.35; }
         .leaflet-tooltip-top:before, .leaflet-tooltip-bottom:before, .leaflet-tooltip-left:before, .leaflet-tooltip-right:before { display: none !important; }
         .editable-popup { font-weight: 600 !important; padding: 10px; border: 2px solid #e2e8f0; border-radius: 8px; outline: none; min-width: 150px; text-align: center; font-size: 16px !important; color: #1e293b; transition: border-color 0.2s; letter-spacing: 0px; }
         
-        .voice-fab { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); z-index: 1000; background-color: #8b5cf6; color: white; padding: 16px 26px; border-radius: 30px; font-size: 16px; font-weight: 800; border: none; box-shadow: 0 6px 20px rgba(139, 92, 246, 0.4); cursor: pointer; display: flex; align-items: center; gap: 8px; }
+        .voice-fab { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); z-index: 1000; background-color: #8b5cf6; color: white; padding: 16px 26px; border-radius: 30px; font-size: 16px; font-weight: 800; border: none; box-shadow: 0 6px 20px rgba(139, 92, 246, 0.4); cursor: pointer; display: flex; align-items: center; gap: 8px; font-family: inherit; }
         
-        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); z-index: 9999; justify-content: center; align-items: center; }
-        .log-modal { background: white; width: 90%; max-width: 400px; border-radius: 12px; display: flex; flex-direction: column; max-height: 80vh; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,0.2); }
+        /* 측정 컨트롤 독 (하단 플로팅) */
+        .measure-dock { display: none; position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 9998; width: calc(100% - 24px); max-width: 470px; background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(12px); color: #f8fafc; border-radius: 18px; padding: 14px 16px; box-shadow: 0 12px 36px rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.14); box-sizing: border-box; }
+        .md-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 10px; }
+        .md-tabs { display: flex; gap: 6px; flex: 1; }
+        .md-tab { flex: 1; padding: 9px 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.06); color: #cbd5e1; font-size: 13px; font-weight: 800; cursor: pointer; font-family: inherit; transition: all 0.15s; }
+        .md-tab.active { background: #3b82f6; border-color: #60a5fa; color: #ffffff; box-shadow: 0 2px 10px rgba(59,130,246,0.4); }
+        .md-dim-btn { padding: 9px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.08); color: #fde047; font-size: 12px; font-weight: 800; cursor: pointer; font-family: inherit; white-space: nowrap; }
+        .md-dim-btn.off { color: #94a3b8; opacity: 0.6; }
+        .md-close { width: 34px; height: 34px; border-radius: 10px; border: none; background: rgba(239,68,68,0.2); color: #fca5a5; font-size: 16px; font-weight: 900; cursor: pointer; flex-shrink: 0; }
+        
+        .md-result-box { background: rgba(30, 41, 59, 0.9); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 11px 13px; margin-bottom: 10px; }
+        .md-hint { font-size: 13px; color: #cbd5e1; line-height: 1.45; font-weight: 600; text-align: center; }
+        .md-metrics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .md-metric { background: rgba(15, 23, 42, 0.65); padding: 8px 10px; border-radius: 8px; }
+        .md-metric.full { grid-column: 1 / -1; }
+        .md-label { font-size: 11px; color: #94a3b8; font-weight: 700; margin-bottom: 2px; }
+        .md-val { font-size: 16px; font-weight: 900; color: #ffffff; letter-spacing: -0.3px; }
+        .md-val .sub { font-size: 13px; color: #38bdf8; font-weight: 800; margin-left: 4px; }
+        .md-val .sub-yellow { font-size: 13px; color: #fde047; font-weight: 800; margin-left: 4px; }
+
+        .md-height-row { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.12); flex-wrap: wrap; }
+        .md-height-label { font-size: 12px; font-weight: 800; color: #cbd5e1; white-space: nowrap; }
+        .md-height-input { width: 62px; padding: 6px 8px; border-radius: 7px; border: 1px solid #475569; background: #0f172a; color: #ffffff; font-size: 13px; font-weight: 800; text-align: center; outline: none; font-family: inherit; }
+        .md-chip { padding: 5px 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.08); color: #e2e8f0; font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit; }
+        .md-chip:hover { background: rgba(59,130,246,0.35); border-color: #60a5fa; }
+
+        .md-actions { display: flex; gap: 6px; }
+        .md-btn { flex: 1; padding: 10px 6px; border-radius: 10px; border: none; font-size: 13px; font-weight: 800; cursor: pointer; font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; }
+        .md-btn-undo { background: #334155; color: #f1f5f9; }
+        .md-btn-clear { background: #475569; color: #f1f5f9; }
+        .md-btn-copy { background: #0ea5e9; color: #ffffff; }
+        .md-btn-save { background: #10b981; color: #ffffff; flex: 1.25; }
+
+        /* 꼭짓점 핸들 및 변 길이 배지 */
+        .vertex-dot { width: 14px; height: 14px; background: #ffffff; border: 3px solid #2563eb; border-radius: 50%; box-shadow: 0 2px 6px rgba(0,0,0,0.45); box-sizing: border-box; }
+        .vertex-dot.first { border-color: #ef4444; transform: scale(1.1); }
+        .dim-badge { background: rgba(15, 23, 42, 0.85); color: #fde047; font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 5px; border: 1px solid rgba(253, 224, 71, 0.4); white-space: nowrap; box-shadow: 0 2px 4px rgba(0,0,0,0.3); pointer-events: none; transform: translate(-50%, -50%); display: inline-block; }
+
+        /* 저장된 구역 팝업 스타일 */
+        .shape-popup-wrap { min-width: 230px; font-family: 'Pretendard', sans-serif; color: #1e293b; }
+        .shape-popup-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; border-bottom: 2px solid #f1f5f9; padding-bottom: 8px; margin-bottom: 8px; }
+        .shape-popup-title { font-size: 16px; font-weight: 900; color: #0f172a; word-break: keep-all; }
+        .shape-cat-badge { font-size: 11px; font-weight: 800; padding: 3px 7px; border-radius: 6px; color: white; white-space: nowrap; }
+        .shape-spec-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 8px; }
+        .shape-spec-table td { padding: 5px 2px; border-bottom: 1px dashed #e2e8f0; }
+        .shape-spec-table td.k { color: #64748b; font-weight: 700; width: 42%; }
+        .shape-spec-table td.v { color: #0f172a; font-weight: 800; text-align: right; }
+        .shape-memo-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 7px 9px; font-size: 12px; color: #334155; margin-bottom: 8px; line-height: 1.45; word-break: break-word; }
+        .shape-meta { font-size: 11px; color: #94a3b8; text-align: right; margin-bottom: 8px; font-weight: 600; }
+        .shape-popup-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+        .sp-btn { padding: 8px 6px; border-radius: 6px; border: none; font-size: 12px; font-weight: 800; cursor: pointer; font-family: inherit; }
+        .sp-btn-dim { background: #fef9c3; color: #854d0e; border: 1px solid #fde047; }
+        .sp-btn-copy { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+        .sp-btn-edit { background: #f1f5f9; color: #1e293b; border: 1px solid #cbd5e1; }
+        .sp-btn-del { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+
+        /* 모달 공통 및 구역 저장 모달 */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); z-index: 10050; justify-content: center; align-items: center; }
+        .log-modal { background: white; width: 90%; max-width: 400px; border-radius: 14px; display: flex; flex-direction: column; max-height: 85vh; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,0.25); }
         .log-header { padding: 16px 20px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
-        .log-title { font-size: 16px; font-weight: 800; margin: 0; }
+        .log-title { font-size: 16px; font-weight: 800; margin: 0; color: #0f172a; }
         .log-close { width: 34px; height: 34px; background: #e2e8f0; border-radius: 50%; border: none; font-size: 18px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
         .log-body { padding: 15px; overflow-y: auto; flex: 1; background: #f1f5f9; }
         .log-list { display: flex; flex-direction: column; gap: 10px; }
@@ -138,7 +208,19 @@
         .log-text { font-size: 14px; line-height: 1.5; word-break: break-word; font-weight: 500; }
         .log-footer { padding: 15px; background: white; border-top: 1px solid #e2e8f0; display: flex; flex-direction: column; gap: 8px; }
         .log-input { width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; resize: none; font-family: inherit; outline: none; box-sizing: border-box; }
-        .log-submit-btn { background: #3b82f6; color: white; border: none; padding: 12px; border-radius: 6px; font-weight: 800; font-size: 14px; cursor: pointer; }
+        .log-submit-btn { background: #3b82f6; color: white; border: none; padding: 12px; border-radius: 6px; font-weight: 800; font-size: 14px; cursor: pointer; font-family: inherit; }
+
+        .form-group { margin-bottom: 12px; }
+        .form-label { display: block; font-size: 13px; font-weight: 800; color: #334155; margin-bottom: 5px; }
+        .form-control { width: 100%; padding: 11px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; font-family: inherit; font-weight: 600; box-sizing: border-box; outline: none; background: #ffffff; }
+        .form-control:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.15); }
+        .cat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+        .cat-option { padding: 9px 10px; border-radius: 8px; border: 2px solid #e2e8f0; background: #ffffff; font-size: 13px; font-weight: 800; cursor: pointer; text-align: left; display: flex; align-items: center; gap: 6px; font-family: inherit; color: #1e293b; }
+        .cat-option.selected { border-color: #2563eb; background: #eff6ff; }
+        .cat-swatch { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+
+        /* 토스트 알림 */
+        .toast-msg { position: fixed; top: 82px; left: 50%; transform: translateX(-50%); background: rgba(15, 23, 42, 0.92); color: #ffffff; padding: 10px 18px; border-radius: 30px; font-size: 14px; font-weight: 800; z-index: 10100; box-shadow: 0 6px 20px rgba(0,0,0,0.3); display: none; white-space: nowrap; pointer-events: none; }
         
         /* 팝업 내부 연동 버튼 */
         .btn-log-open { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; width: 100%; padding: 10px; margin-top: 8px; border-radius: 6px; font-weight: 800; font-size: 14px; cursor: pointer; }
@@ -147,9 +229,9 @@
         .btn-dashboard { background: #6366f1; color: white; border: none; width: 100%; padding: 10px; margin-top: 6px; border-radius: 6px; font-weight: 800; font-size: 14px; cursor: pointer; }
 
         @media (max-width: 1024px) {
-            .filter-panel { top: 10px; padding: 12px 18px; gap: 14px; width: auto; max-width: 95%; z-index: 9999; }
-            .filter-dot { width: 38px; height: 38px; font-size: 20px; } 
-            .filter-text { font-size: 15px !important; font-weight: 900 !important; } 
+            .filter-panel { top: 10px; padding: 10px 14px; gap: 11px; width: auto; max-width: calc(100vw - 16px); z-index: 9999; }
+            .filter-dot { width: 36px; height: 36px; font-size: 18px; } 
+            .filter-text { font-size: 14px !important; font-weight: 900 !important; } 
             
             .info-panel { top: auto !important; bottom: 85px !important; right: 10px !important; left: 10px !important; width: auto !important; max-width: none !important; }
             .close-btn { top: -14px !important; right: -8px !important; width: 44px !important; height: 44px !important; font-size: 20px !important; background: #1e293b !important; color: #ffffff !important; border: 3px solid #ffffff !important; }
@@ -163,13 +245,14 @@
             .search-box input { font-size: 16px !important; padding: 14px !important; } 
             .search-box button { font-size: 16px !important; padding: 0 20px !important; } 
             
-            .guide-list { font-size: 16px !important; margin-bottom: 14px !important; font-weight: 600 !important; } 
-            .guide-list li { margin-bottom: 8px !important; padding-left: 20px !important; }
-            .guide-list li::before { font-size: 20px !important; top: -1px !important; }
+            .guide-list { font-size: 15px !important; margin-bottom: 12px !important; font-weight: 600 !important; } 
+            .guide-list li { margin-bottom: 6px !important; padding-left: 18px !important; }
+            .guide-list li::before { font-size: 19px !important; top: -1px !important; }
 
-            .action-btn { font-size: 17px !important; padding: 15px 0 !important; } 
+            .action-btn { font-size: 16px !important; padding: 14px 0 !important; } 
             
-            .info-toggle-btn { top: auto !important; bottom: 90px !important; right: 15px !important; padding: 14px 24px !important; font-size: 17px !important; font-weight: 900 !important; z-index: 1000; }
+            .info-toggle-btn { top: auto !important; bottom: 90px !important; right: 15px !important; padding: 14px 20px !important; font-size: 16px !important; font-weight: 900 !important; z-index: 1000; }
+            .measure-open-btn { top: auto !important; bottom: 90px !important; left: 15px !important; padding: 14px 18px !important; font-size: 16px !important; font-weight: 900 !important; border-radius: 8px !important; z-index: 1000; }
             .voice-fab { bottom: 20px !important; font-size: 17px !important; font-weight: 900 !important; padding: 15px 22px !important; width: 90% !important; justify-content: center !important; z-index: 1000; } 
             
             div.leaflet-tooltip.custom-tooltip { font-size: 20px !important; padding: 10px 18px !important; font-weight: 700 !important; background: rgba(15, 23, 42, 0.75) !important; box-shadow: 0 6px 16px rgba(0,0,0,0.4) !important;}
@@ -182,6 +265,11 @@
             .log-text { font-size: 16px !important; font-weight: 600 !important; }
             .log-input { font-size: 16px !important; padding: 16px !important; }
             .log-submit-btn, .btn-log-open, .btn-yustel, .btn-condo, .btn-dashboard { font-size: 16px !important; padding: 16px !important; font-weight: 800 !important; }
+
+            .measure-dock { bottom: 12px; width: calc(100% - 16px); padding: 13px 14px; }
+            .md-tab { font-size: 14px; padding: 10px 8px; }
+            .md-btn { font-size: 14px; padding: 12px 6px; }
+            .vertex-dot { width: 18px; height: 18px; border-width: 3px; }
         }
     </style>
 </head>
@@ -207,18 +295,55 @@
 
     <!-- 앱 메인 화면 -->
     <div id="app-container">
+        <div id="toast-msg" class="toast-msg"></div>
+
         <div class="filter-panel" id="filter-panel">
             <div class="filter-item" id="filter-blue" onclick="toggleFilter('blue')"><div class="filter-dot dot-blue"></div><div class="filter-text">시설</div></div>
             <div class="filter-item" id="filter-red" onclick="toggleFilter('red')"><div class="filter-dot dot-red"></div><div class="filter-text">안전</div></div>
             <div class="filter-item" id="filter-orange" onclick="toggleFilter('orange')"><div class="filter-dot dot-orange"></div><div class="filter-text">점검</div></div>
             <div class="filter-item" id="filter-green" onclick="toggleFilter('green')"><div class="filter-dot dot-green"></div><div class="filter-text">완료</div></div>
             <div class="filter-item" id="filter-lamp" onclick="toggleFilter('lamp')"><div class="filter-dot dot-lamp">💡</div><div class="filter-text">가로등</div></div>
+            <div class="filter-item off" id="filter-shape" onclick="toggleFilter('shape')" title="저장된 건물 면적 및 배관 라인 표시/숨김"><div class="filter-dot dot-shape">📐</div><div class="filter-text">구역</div></div>
         </div>
 
         <div id="map"></div>
         
+        <button id="measure-open-btn" class="measure-open-btn" onclick="openMeasureTool('polygon')">📐 면적·거리</button>
         <button id="voice-btn" class="voice-fab" onclick="startVoiceMarker()">🎙️ 현위치 음성 마킹</button>
         <div id="info-toggle" class="info-toggle-btn" onclick="togglePanel()">🗺 메뉴 열기</div>
+
+        <!-- 면적·거리 측정 컨트롤 패널 -->
+        <div id="measure-dock" class="measure-dock">
+            <div class="md-top">
+                <div class="md-tabs">
+                    <button id="md-tab-polygon" class="md-tab active" onclick="switchMeasureMode('polygon')">⬠ 면적·건물</button>
+                    <button id="md-tab-polyline" class="md-tab" onclick="switchMeasureMode('polyline')">📏 거리·배관</button>
+                </div>
+                <button id="md-dim-toggle" class="md-dim-btn" onclick="toggleMeasureDims()" title="각 변의 길이(m) 라벨 표시/숨김">치수 ON</button>
+                <button class="md-close" onclick="closeMeasureTool()" title="측정 종료">✖</button>
+            </div>
+
+            <div class="md-result-box">
+                <div id="md-live-content" class="md-hint">
+                    👆 지도 위 꼭짓점을 순서대로 클릭(터치)하세요.<br>찍은 점은 드래그하여 미세 조정할 수 있습니다.
+                </div>
+                <div id="md-height-section" class="md-height-row" style="display:none;">
+                    <span class="md-height-label">🏢 높이/두께(m):</span>
+                    <input type="number" id="md-height-input" class="md-height-input" value="0" min="0" step="0.1" oninput="onMeasureHeightChange(this.value)">
+                    <button class="md-chip" onclick="setQuickHeight(3)">1층(3m)</button>
+                    <button class="md-chip" onclick="setQuickHeight(6)">2층(6m)</button>
+                    <button class="md-chip" onclick="setQuickHeight(9)">3층(9m)</button>
+                    <button class="md-chip" onclick="setQuickHeight(0.1)">포장(0.1m)</button>
+                </div>
+            </div>
+
+            <div class="md-actions">
+                <button class="md-btn md-btn-undo" onclick="undoMeasurePoint()">↩️ 이전점</button>
+                <button class="md-btn md-btn-clear" onclick="clearMeasurePoints()">🔄 초기화</button>
+                <button class="md-btn md-btn-copy" onclick="copyCurrentMeasure()">📋 복사</button>
+                <button id="md-save-btn" class="md-btn md-btn-save" onclick="openShapeSaveModal()">💾 구역저장</button>
+            </div>
+        </div>
 
         <div id="info-panel" class="info-panel">
             <button class="logout-btn" onclick="doLogout()">🚪 로그아웃</button>
@@ -232,16 +357,19 @@
             </div>
 
             <div class="search-box">
-                <input type="text" id="searchInput" placeholder="시설물명 검색..." onkeypress="if(event.keyCode==13) searchMarker()">
+                <input type="text" id="searchInput" placeholder="시설물·구역·배관명 검색..." onkeypress="if(event.keyCode==13) searchMarker()">
                 <button onclick="searchMarker()">찾기</button>
             </div>
 
             <ul class="guide-list">
-                <li><b>상단 스위치:</b> 색상을 누르면 마커 숨김/표시</li>
+                <li><b>상단 스위치:</b> 마커 및 [📐구역] 숨김/표시</li>
+                <li><b>면적·거리:</b> [📐면적·거리]로 실측 및 영구저장</li>
                 <li><b>위치 이동:</b> 마커 누르고 [잠금해제] 버튼 클릭</li>
                 <li><b>수리 내역:</b> 마커 클릭 후 [📝일지] 클릭</li>
                 <li style="color:#e53e3e;"><b>마커 삭제:</b> 마커를 길게 누르기 (우클릭)</li>
             </ul>
+
+            <button class="action-btn btn-measure-panel" onclick="openMeasureTool('polygon')">📐 건물 면적 · 외벽 · 배관 거리 측정</button>
 
             <div class="action-btns">
                 <button class="action-btn btn-excel" onclick="downloadExcel()">📊 엑셀 저장</button>
@@ -249,6 +377,7 @@
             </div>
         </div>
 
+        <!-- 점검/수리 일지 모달 -->
         <div id="log-modal" class="modal-overlay">
             <div class="log-modal">
                 <div class="log-header">
@@ -262,18 +391,75 @@
                 </div>
             </div>
         </div>
+
+        <!-- 구역/배관 영구 저장 및 수정 모달 -->
+        <div id="shape-modal" class="modal-overlay">
+            <div class="log-modal">
+                <div class="log-header">
+                    <h4 class="log-title" id="shape-modal-title">💾 실측 구역·선 영구 저장</h4>
+                    <button class="log-close" onclick="closeShapeModal()">✖</button>
+                </div>
+                <div class="log-body" style="background:#ffffff;">
+                    <div class="form-group">
+                        <label class="form-label">구역 / 건물 / 배관 이름 *</label>
+                        <input type="text" id="shape-name-input" class="form-control" placeholder="예: 오렌지동 본관, 남코스 주배관, 원주차장 포장">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">분류 및 색상 선택</label>
+                        <div class="cat-grid" id="shape-cat-grid"></div>
+                    </div>
+                    <div class="form-group" id="shape-height-group">
+                        <label class="form-label">높이 또는 포장 두께 (m) — 외벽면적·체적 자동 산출</label>
+                        <input type="number" id="shape-height-modal-input" class="form-control" value="0" min="0" step="0.1" placeholder="예: 건물 9 / 아스팔트 0.05">
+                    </div>
+                    <div class="form-group" style="margin-bottom:4px;">
+                        <label class="form-label">상세 메모 (자재 규격, 매설 깊이, 보수 이력 등)</label>
+                        <textarea id="shape-memo-input" class="form-control" rows="2" placeholder="예: 우레탄 방수 구간 / 매설깊이 1.2m, PE 100A"></textarea>
+                    </div>
+                    <div id="shape-reshape-wrap" style="display:none; margin-top:10px; padding-top:10px; border-top:1px dashed #e2e8f0;">
+                        <button type="button" class="sp-btn sp-btn-edit" style="width:100%; padding:10px; font-size:13px;" onclick="startReshapeFromModal()">📐 꼭짓점(모양) 다시 그리기·미세조정 (관리자)</button>
+                    </div>
+                </div>
+                <div class="log-footer">
+                    <button class="log-submit-btn" style="background:#10b981;" onclick="saveShapeToFirebase()">저장하기 (상단 [📐구역] 스위치로 켜고 끔)</button>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script>
         const ADMIN_HASH = "MjIxMQ=="; 
+        const SQM_TO_PYEONG = 0.3025; // 1㎡ = 0.3025평 (정확한 법정 환산값)
 
-        var activeFilters = { 'blue': true, 'red': true, 'orange': true, 'green': true, 'lamp': true };
+        const SHAPE_CATEGORIES = {
+            'building': { label: '🏢 건물/시설물', color: '#3b82f6', forType: 'polygon' },
+            'repair':   { label: '🚧 방수/포장/보수', color: '#f97316', forType: 'both' },
+            'safety':   { label: '❄️ 제설/안전구역', color: '#ef4444', forType: 'both' },
+            'course':   { label: '🌲 코스/조경구역', color: '#22c55e', forType: 'polygon' },
+            'pipe':     { label: '💧 상하수/배관/배수로', color: '#06b6d4', forType: 'polyline' },
+            'electric': { label: '⚡ 전선/통신라인', color: '#eab308', forType: 'polyline' }
+        };
+
+        // 구역(shape)은 평소에는 지도에서 숨겨두고 필요할 때만 켜서 볼 수 있도록 기본값 false
+        var activeFilters = { 'blue': true, 'red': true, 'orange': true, 'green': true, 'lamp': true, 'shape': false };
         var map; 
         var database;
         var auth;
         var appInitialized = false;
 
-        const firebaseConfig = {
+        // 측정 및 도형 상태 관리 변수
+        window.isDrawingMode = false;
+        window.measureMode = 'polygon'; // 'polygon' | 'polyline'
+        window.measurePoints = [];
+        window.measureHeight = 0;
+        window.showMeasureDims = true;
+        window.editingShapeKey = null;     // 꼭짓점 재조정 중인 도형 key
+        window.modalEditOnlyKey = null;    // 텍스트/높이만 수정 중인 도형 key
+        window.selectedShapeCat = 'building';
+        window._shapeClickedAt = 0;
+        window._vertexInteractAt = 0;
+
+        var firebaseConfig = {
             apiKey: "AIzaSyANIEY_f9mvizaBnsIpwHWbQ5Qknt7jx1s",
             authDomain: "pine-map-4a6a3.firebaseapp.com",
             databaseURL: "https://pine-map-4a6a3-default-rtdb.firebaseio.com",
@@ -307,6 +493,52 @@
                     document.getElementById('app-container').style.display = 'none';
                 }
             });
+        }
+
+        function escapeHtml(str) {
+            if (!str) return "";
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function formatNum(num, decimals) {
+            if (isNaN(num) || num === null) return "0";
+            return Number(num).toLocaleString('ko-KR', {
+                minimumFractionDigits: decimals !== undefined ? decimals : 1,
+                maximumFractionDigits: decimals !== undefined ? decimals : 1
+            });
+        }
+
+        function showToast(msg) {
+            var el = document.getElementById('toast-msg');
+            if (!el) return;
+            el.innerText = msg;
+            el.style.display = 'block';
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(function() { el.style.display = 'none'; }, 2300);
+        }
+
+        function copyTextToClipboard(text) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(function() {
+                    showToast("✅ 측정 정보가 복사되었습니다! (카톡·문서 붙여넣기)");
+                }).catch(function() { fallbackCopy(text); });
+            } else {
+                fallbackCopy(text);
+            }
+            function fallbackCopy(t) {
+                var ta = document.createElement('textarea');
+                ta.value = t;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                showToast("✅ 측정 정보가 복사되었습니다!");
+            }
         }
 
         window.doLogin = function() {
@@ -353,20 +585,56 @@
             return nameMap[emailPrefix] || emailPrefix;
         }
 
-        window.toggleFilter = function(colorGroup) {
-            activeFilters[colorGroup] = !activeFilters[colorGroup]; 
+        function setFilterState(colorGroup, state) {
+            activeFilters[colorGroup] = state;
             var btn = document.getElementById('filter-' + colorGroup);
-            if (activeFilters[colorGroup]) { btn.classList.remove('off'); } else { btn.classList.add('off'); }
-            refreshMarkersDisplay();
+            if (btn) {
+                if (state) btn.classList.remove('off');
+                else btn.classList.add('off');
+            }
+            if (colorGroup === 'shape') {
+                refreshShapesDisplay();
+            } else {
+                refreshMarkersDisplay();
+            }
+        }
+
+        window.toggleFilter = function(colorGroup) {
+            setFilterState(colorGroup, !activeFilters[colorGroup]);
+            if (colorGroup === 'shape') {
+                var cnt = Object.keys(window.shapeLayers || {}).length;
+                if (activeFilters['shape']) {
+                    showToast(cnt > 0 ? "📐 저장된 구역·배관 " + cnt + "개를 표시합니다." : "📐 아직 저장된 구역이 없습니다. [면적·거리]에서 저장해보세요.");
+                } else {
+                    showToast("📐 저장된 구역·배관을 지도에서 숨겼습니다.");
+                }
+            }
         };
 
         function refreshMarkersDisplay() {
+            if (!window.markersGroup) return;
             for (var key in window.markerLayers) {
                 var marker = window.markerLayers[key]; 
                 var c = marker.customColor;
                 var group = (c === 'lamp-on' || c === 'lamp-off') ? 'lamp' : (activeFilters[c] !== undefined ? c : 'blue');
-                if (activeFilters[group]) { if (!markersGroup.hasLayer(marker)) { markersGroup.addLayer(marker); } } 
-                else { if (markersGroup.hasLayer(marker)) { markersGroup.removeLayer(marker); } }
+                if (activeFilters[group]) { if (!window.markersGroup.hasLayer(marker)) { window.markersGroup.addLayer(marker); } } 
+                else { if (window.markersGroup.hasLayer(marker)) { window.markersGroup.removeLayer(marker); } }
+            }
+        }
+
+        function refreshShapesDisplay() {
+            if (!window.shapesGroup) return;
+            for (var key in window.shapeLayers) {
+                var entry = window.shapeLayers[key];
+                if (!entry || !entry.layer) continue;
+                var shouldShow = activeFilters['shape'] && (window.editingShapeKey !== key);
+                if (shouldShow) {
+                    if (!window.shapesGroup.hasLayer(entry.layer)) window.shapesGroup.addLayer(entry.layer);
+                    if (entry.dimShown && entry.dimGroup && !map.hasLayer(entry.dimGroup)) map.addLayer(entry.dimGroup);
+                } else {
+                    if (window.shapesGroup.hasLayer(entry.layer)) window.shapesGroup.removeLayer(entry.layer);
+                    if (entry.dimGroup && map.hasLayer(entry.dimGroup)) map.removeLayer(entry.dimGroup);
+                }
             }
         }
 
@@ -382,14 +650,69 @@
             }).catch(() => { document.getElementById('current-weather').innerText = "🌤️ 확인불가"; });
         }
 
+        // ★ 정밀 측지(Geodesic) 면적·둘레·거리 계산 함수 (Turf.js 활용)
+        function calculateMetrics(type, pts, heightM) {
+            var h = parseFloat(heightM) || 0;
+            var res = { areaSqm: 0, areaPyeong: 0, perimeterM: 0, lengthM: 0, wallAreaSqm: 0, wallAreaPyeong: 0, totalSurfaceSqm: 0, totalSurfacePyeong: 0, volumeCbm: 0 };
+            if (!pts || pts.length < 2) return res;
+
+            try {
+                if (type === 'polyline') {
+                    var lineCoords = pts.map(function(p) { return [p.lng, p.lat]; });
+                    res.lengthM = turf.length(turf.lineString(lineCoords), { units: 'kilometers' }) * 1000;
+                } else {
+                    if (pts.length === 2) {
+                        res.perimeterM = map ? map.distance(pts[0], pts[1]) : 0;
+                    } else if (pts.length >= 3) {
+                        var ring = pts.map(function(p) { return [p.lng, p.lat]; });
+                        ring.push([pts[0].lng, pts[0].lat]);
+                        res.areaSqm = turf.area(turf.polygon([ring]));
+                        res.areaPyeong = res.areaSqm * SQM_TO_PYEONG;
+                        res.perimeterM = turf.length(turf.lineString(ring), { units: 'kilometers' }) * 1000;
+                        if (h > 0) {
+                            res.wallAreaSqm = res.perimeterM * h;
+                            res.wallAreaPyeong = res.wallAreaSqm * SQM_TO_PYEONG;
+                            res.totalSurfaceSqm = res.areaSqm + res.wallAreaSqm;
+                            res.totalSurfacePyeong = res.totalSurfaceSqm * SQM_TO_PYEONG;
+                            res.volumeCbm = res.areaSqm * h;
+                        }
+                    }
+                }
+            } catch (e) {
+                console.error("측정 계산 오류:", e);
+            }
+            return res;
+        }
+
+        function buildReportText(title, type, pts, heightM, memo) {
+            var m = calculateMetrics(type, pts, heightM);
+            var h = parseFloat(heightM) || 0;
+            var lines = ["[" + (title || "스마트파인 실측 결과") + "]"];
+            if (type === 'polygon') {
+                lines.push("• 바닥/옥상 면적: " + formatNum(m.areaSqm, 1) + "㎡ (약 " + formatNum(m.areaPyeong, 1) + "평)");
+                lines.push("• 전체 둘레: " + formatNum(m.perimeterM, 1) + "m");
+                if (h > 0) {
+                    lines.push("• 적용 높이/두께: " + h + "m");
+                    lines.push("• 추정 외벽 면적: " + formatNum(m.wallAreaSqm, 1) + "㎡ (약 " + formatNum(m.wallAreaPyeong, 1) + "평)");
+                    lines.push("• 옥상+외벽 합계: " + formatNum(m.totalSurfaceSqm, 1) + "㎡ (약 " + formatNum(m.totalSurfacePyeong, 1) + "평)");
+                    lines.push("• 추정 체적(부피): " + formatNum(m.volumeCbm, 1) + "㎥");
+                }
+            } else {
+                var kmStr = m.lengthM >= 1000 ? " (" + formatNum(m.lengthM / 1000, 2) + "km)" : "";
+                lines.push("• 총 연장 거리: " + formatNum(m.lengthM, 1) + "m" + kmStr);
+            }
+            if (memo) lines.push("• 메모: " + memo);
+            return lines.join("\n");
+        }
+
         window.currentOtterMarker = null;
 
-       function initApp() {
-    updateDateAndWeather(); 
+        function initApp() {
+            updateDateAndWeather(); 
 
-    map = L.map('map', { maxZoom: 24, tap: false }).setView([37.2115, 127.2940], 16);
-    map.attributionControl.setPrefix('스마트파인 관제');
-    L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}&hl=ko', { maxNativeZoom: 21, maxZoom: 24 }).addTo(map);
+            map = L.map('map', { maxZoom: 24, tap: false }).setView([37.2115, 127.2940], 16);
+            map.attributionControl.setPrefix('스마트파인 관제');
+            L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}&hl=ko', { maxNativeZoom: 21, maxZoom: 24 }).addTo(map);
             
             setTimeout(function(){ map.invalidateSize(); }, 500);
 
@@ -434,12 +757,642 @@
                 'lamp-off': lampOffIcon, 'lamp-on': lampOnIcon
             };
 
+            window.shapesGroup = L.layerGroup().addTo(map);
+            window.shapeLayers = {};
+
             window.markersGroup = L.layerGroup().addTo(map); 
             window.markerLayers = {}; 
 
+            // 임시 측정 도형 레이어 그룹
+            window.tempMeasureGroup = L.layerGroup().addTo(map);
+            window.tempRubberLine = null;
+
+            // ================= 면적·거리 측정 도구 로직 =================
+            window.openMeasureTool = function(mode, existingKey) {
+                window.isDrawingMode = true;
+                document.getElementById('map').classList.add('drawing-active');
+                document.getElementById('measure-dock').style.display = 'block';
+                document.getElementById('voice-btn').style.display = 'none';
+                document.getElementById('measure-open-btn').style.display = 'none';
+                
+                // 모바일에서는 메뉴 패널이 열려 있으면 자동으로 접어 지도 시야 확보
+                var infoPanel = document.getElementById('info-panel');
+                if (window.innerWidth <= 1024 && infoPanel.style.display !== 'none') {
+                    infoPanel.style.display = 'none';
+                }
+                document.getElementById('info-toggle').style.display = 'none';
+
+                if (existingKey && window.shapeLayers[existingKey]) {
+                    var sData = window.shapeLayers[existingKey].data;
+                    window.editingShapeKey = existingKey;
+                    window.measureMode = sData.type || 'polygon';
+                    window.measurePoints = (sData.points || []).map(function(p) { return { lat: p.lat, lng: p.lng }; });
+                    window.measureHeight = parseFloat(sData.height) || 0;
+                    document.getElementById('md-save-btn').innerHTML = "💾 수정저장";
+                    refreshShapesDisplay();
+                } else {
+                    window.editingShapeKey = null;
+                    window.measureMode = mode || 'polygon';
+                    window.measurePoints = [];
+                    window.measureHeight = 0;
+                    document.getElementById('md-save-btn').innerHTML = "💾 구역저장";
+                }
+
+                document.getElementById('md-height-input').value = window.measureHeight;
+                updateMeasureModeTabs();
+                redrawTempMeasure();
+            };
+
+            window.closeMeasureTool = function() {
+                window.isDrawingMode = false;
+                window.editingShapeKey = null;
+                window.measurePoints = [];
+                window.tempMeasureGroup.clearLayers();
+                if (window.tempRubberLine) { map.removeLayer(window.tempRubberLine); window.tempRubberLine = null; }
+
+                document.getElementById('map').classList.remove('drawing-active');
+                document.getElementById('measure-dock').style.display = 'none';
+                document.getElementById('voice-btn').style.display = 'flex';
+                document.getElementById('measure-open-btn').style.display = 'flex';
+
+                var infoPanel = document.getElementById('info-panel');
+                if (infoPanel.style.display === 'none') {
+                    document.getElementById('info-toggle').style.display = 'flex';
+                }
+                refreshShapesDisplay();
+            };
+
+            window.switchMeasureMode = function(newMode) {
+                if (window.editingShapeKey) {
+                    showToast("모양 수정 중에는 도형 종류를 변경할 수 없습니다.");
+                    return;
+                }
+                window.measureMode = newMode;
+                updateMeasureModeTabs();
+                redrawTempMeasure();
+            };
+
+            function updateMeasureModeTabs() {
+                var polyTab = document.getElementById('md-tab-polygon');
+                var lineTab = document.getElementById('md-tab-polyline');
+                var hSec = document.getElementById('md-height-section');
+                if (window.measureMode === 'polygon') {
+                    polyTab.classList.add('active');
+                    lineTab.classList.remove('active');
+                    hSec.style.display = 'flex';
+                } else {
+                    polyTab.classList.remove('active');
+                    lineTab.classList.add('active');
+                    hSec.style.display = 'none';
+                }
+            }
+
+            window.toggleMeasureDims = function() {
+                window.showMeasureDims = !window.showMeasureDims;
+                var btn = document.getElementById('md-dim-toggle');
+                if (window.showMeasureDims) {
+                    btn.innerText = "치수 ON";
+                    btn.classList.remove('off');
+                } else {
+                    btn.innerText = "치수 OFF";
+                    btn.classList.add('off');
+                }
+                redrawTempMeasure();
+            };
+
+            window.onMeasureHeightChange = function(val) {
+                window.measureHeight = Math.max(0, parseFloat(val) || 0);
+                updateMeasureHUD();
+            };
+
+            window.setQuickHeight = function(h) {
+                window.measureHeight = h;
+                document.getElementById('md-height-input').value = h;
+                updateMeasureHUD();
+            };
+
+            window.undoMeasurePoint = function() {
+                if (window.measurePoints.length > 0) {
+                    window.measurePoints.pop();
+                    redrawTempMeasure();
+                }
+            };
+
+            window.clearMeasurePoints = function() {
+                window.measurePoints = [];
+                if (window.tempRubberLine) { map.removeLayer(window.tempRubberLine); window.tempRubberLine = null; }
+                redrawTempMeasure();
+            };
+
+            window.copyCurrentMeasure = function() {
+                var minPts = window.measureMode === 'polygon' ? 3 : 2;
+                if (window.measurePoints.length < minPts) {
+                    alert(window.measureMode === 'polygon' ? "면적을 계산하려면 최소 3개 이상의 꼭짓점을 찍어주세요." : "거리를 계산하려면 최소 2개 이상의 지점을 찍어주세요.");
+                    return;
+                }
+                var txt = buildReportText("스마트파인 현장 실측", window.measureMode, window.measurePoints, window.measureHeight, "");
+                copyTextToClipboard(txt);
+            };
+
+            function createDimBadgeMarker(p1, p2) {
+                var dist = map.distance(p1, p2);
+                if (dist < 0.4) return null;
+                var midLat = (p1.lat + p2.lat) / 2;
+                var midLng = (p1.lng + p2.lng) / 2;
+                var label = dist >= 1000 ? formatNum(dist / 1000, 2) + "km" : formatNum(dist, 1) + "m";
+                return L.marker([midLat, midLng], {
+                    interactive: false,
+                    icon: L.divIcon({
+                        className: 'dim-badge-wrap',
+                        html: '<span class="dim-badge">' + label + '</span>',
+                        iconSize: [0, 0]
+                    })
+                });
+            }
+
+            function redrawTempMeasure() {
+                window.tempMeasureGroup.clearLayers();
+                var pts = window.measurePoints;
+
+                if (pts.length >= 2) {
+                    var latlngs = pts.map(function(p) { return [p.lat, p.lng]; });
+                    if (window.measureMode === 'polygon' && pts.length >= 3) {
+                        L.polygon(latlngs, {
+                            color: '#38bdf8', weight: 3, fillColor: '#3b82f6', fillOpacity: 0.28
+                        }).addTo(window.tempMeasureGroup);
+                    } else {
+                        L.polyline(latlngs, {
+                            color: '#fde047', weight: 4
+                        }).addTo(window.tempMeasureGroup);
+                    }
+
+                    // 각 변/구간 길이(m) 배지 렌더링
+                    if (window.showMeasureDims) {
+                        for (var i = 0; i < pts.length - 1; i++) {
+                            var bm = createDimBadgeMarker(pts[i], pts[i + 1]);
+                            if (bm) bm.addTo(window.tempMeasureGroup);
+                        }
+                        if (window.measureMode === 'polygon' && pts.length >= 3) {
+                            var closeBm = createDimBadgeMarker(pts[pts.length - 1], pts[0]);
+                            if (closeBm) closeBm.addTo(window.tempMeasureGroup);
+                        }
+                    }
+                }
+
+                // 드래그 미세조정 가능한 꼭짓점 마커 생성
+                pts.forEach(function(pt, idx) {
+                    var vMarker = L.marker([pt.lat, pt.lng], {
+                        draggable: true,
+                        icon: L.divIcon({
+                            className: 'measure-vertex-icon',
+                            html: '<div class="vertex-dot ' + (idx === 0 ? 'first' : '') + '" title="드래그하여 위치 미세조정 / 우클릭 시 이 점 삭제"></div>',
+                            iconSize: [18, 18],
+                            iconAnchor: [9, 9]
+                        })
+                    });
+
+                    vMarker.on('mousedown touchstart dragstart', function() {
+                        window._vertexInteractAt = Date.now();
+                    });
+                    vMarker.on('drag', function(ev) {
+                        window._vertexInteractAt = Date.now();
+                        var pos = ev.target.getLatLng();
+                        window.measurePoints[idx] = { lat: pos.lat, lng: pos.lng };
+                        updateMeasureHUD();
+                    });
+                    vMarker.on('dragend', function(ev) {
+                        window._vertexInteractAt = Date.now();
+                        var pos = ev.target.getLatLng();
+                        window.measurePoints[idx] = { lat: pos.lat, lng: pos.lng };
+                        redrawTempMeasure();
+                    });
+                    vMarker.on('click', function(ev) {
+                        window._vertexInteractAt = Date.now();
+                        L.DomEvent.stopPropagation(ev);
+                    });
+                    vMarker.on('contextmenu', function(ev) {
+                        window._vertexInteractAt = Date.now();
+                        L.DomEvent.stopPropagation(ev);
+                        if (window.measurePoints.length > 1) {
+                            window.measurePoints.splice(idx, 1);
+                            redrawTempMeasure();
+                        }
+                    });
+
+                    vMarker.addTo(window.tempMeasureGroup);
+                });
+
+                updateMeasureHUD();
+            }
+
+            function updateMeasureHUD() {
+                var box = document.getElementById('md-live-content');
+                var pts = window.measurePoints;
+
+                if (pts.length === 0) {
+                    box.className = 'md-hint';
+                    box.innerHTML = window.measureMode === 'polygon'
+                        ? "👆 건물·구역 모서리를 순서대로 클릭(터치)하세요.<br>찍은 점은 드래그하여 지붕 선에 정확히 맞출 수 있습니다."
+                        : "👆 배관·도로 경로를 따라 지점을 클릭(터치)하세요.<br>구간별 길이와 총 연장이 실시간 계산됩니다.";
+                    return;
+                }
+
+                if (window.measureMode === 'polygon') {
+                    if (pts.length === 1) {
+                        box.className = 'md-hint';
+                        box.innerHTML = "📍 1번째 모서리 선택됨 — 다음 모서리를 클릭하세요.";
+                        return;
+                    }
+                    if (pts.length === 2) {
+                        var d1 = map.distance(pts[0], pts[1]);
+                        box.className = 'md-hint';
+                        box.innerHTML = "📏 1변 길이: <b style='color:#fde047;'>" + formatNum(d1, 1) + " m</b><br>점을 1개 이상 더 찍으면 면적이 계산됩니다.";
+                        return;
+                    }
+
+                    var m = calculateMetrics('polygon', pts, window.measureHeight);
+                    box.className = 'md-metrics-grid';
+                    var html = `
+                        <div class="md-metric">
+                            <div class="md-label">바닥·옥상 면적</div>
+                            <div class="md-val">${formatNum(m.areaSqm, 1)}㎡ <span class="sub">(${formatNum(m.areaPyeong, 1)}평)</span></div>
+                        </div>
+                        <div class="md-metric">
+                            <div class="md-label">전체 둘레 (${pts.length}각)</div>
+                            <div class="md-val">${formatNum(m.perimeterM, 1)} m</div>
+                        </div>
+                    `;
+                    if (window.measureHeight > 0) {
+                        html += `
+                            <div class="md-metric">
+                                <div class="md-label">추정 외벽면적 (둘레×${window.measureHeight}m)</div>
+                                <div class="md-val">${formatNum(m.wallAreaSqm, 1)}㎡ <span class="sub-yellow">(${formatNum(m.wallAreaPyeong, 1)}평)</span></div>
+                            </div>
+                            <div class="md-metric">
+                                <div class="md-label">옥상+외벽 총표면적 / 체적</div>
+                                <div class="md-val" style="font-size:14px;">${formatNum(m.totalSurfaceSqm, 1)}㎡ <span class="sub">(${formatNum(m.volumeCbm, 1)}㎥)</span></div>
+                            </div>
+                        `;
+                    }
+                    box.innerHTML = html;
+                } else {
+                    if (pts.length === 1) {
+                        box.className = 'md-hint';
+                        box.innerHTML = "📍 시작점 선택됨 — 다음 연결 지점을 클릭하세요.";
+                        return;
+                    }
+                    var lm = calculateMetrics('polyline', pts, 0);
+                    var walkMin = Math.max(1, Math.round(lm.lengthM / 67)); // 평균 도보 분속 67m
+                    var kmDisp = lm.lengthM >= 1000 ? " <span class='sub'>(" + formatNum(lm.lengthM / 1000, 2) + "km)</span>" : "";
+                    box.className = 'md-metrics-grid';
+                    box.innerHTML = `
+                        <div class="md-metric">
+                            <div class="md-label">총 연장 거리 (${pts.length - 1}구간)</div>
+                            <div class="md-val">${formatNum(lm.lengthM, 1)} m${kmDisp}</div>
+                        </div>
+                        <div class="md-metric">
+                            <div class="md-label">예상 도보 이동</div>
+                            <div class="md-val">약 ${walkMin}분</div>
+                        </div>
+                    `;
+                }
+            }
+
+            // PC 마우스 이동 시 점선 가이드라인 표시
+            map.on('mousemove', function(e) {
+                if (!window.isDrawingMode || window.measurePoints.length === 0) {
+                    if (window.tempRubberLine) { map.removeLayer(window.tempRubberLine); window.tempRubberLine = null; }
+                    return;
+                }
+                var pts = window.measurePoints;
+                var last = pts[pts.length - 1];
+                var guideCoords = [[last.lat, last.lng], [e.latlng.lat, e.latlng.lng]];
+                if (window.measureMode === 'polygon' && pts.length >= 2) {
+                    guideCoords.push([pts[0].lat, pts[0].lng]);
+                }
+                if (!window.tempRubberLine) {
+                    window.tempRubberLine = L.polyline(guideCoords, {
+                        color: '#93c5fd', weight: 2, dashArray: '6, 6', interactive: false
+                    }).addTo(map);
+                } else {
+                    window.tempRubberLine.setLatLngs(guideCoords);
+                }
+            });
+
+            // ================= 구역·선 영구 저장 및 관리 모달 =================
+            function renderCategoryOptions(type, selectedCat) {
+                var grid = document.getElementById('shape-cat-grid');
+                grid.innerHTML = "";
+                var validFirst = null;
+                Object.keys(SHAPE_CATEGORIES).forEach(function(catKey) {
+                    var info = SHAPE_CATEGORIES[catKey];
+                    if (info.forType !== 'both' && info.forType !== type) return;
+                    if (!validFirst) validFirst = catKey;
+                });
+                if (!SHAPE_CATEGORIES[selectedCat] || (SHAPE_CATEGORIES[selectedCat].forType !== 'both' && SHAPE_CATEGORIES[selectedCat].forType !== type)) {
+                    selectedCat = validFirst || 'building';
+                }
+                window.selectedShapeCat = selectedCat;
+
+                Object.keys(SHAPE_CATEGORIES).forEach(function(catKey) {
+                    var info = SHAPE_CATEGORIES[catKey];
+                    if (info.forType !== 'both' && info.forType !== type) return;
+                    var btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'cat-option' + (catKey === window.selectedShapeCat ? ' selected' : '');
+                    btn.innerHTML = `<span class="cat-swatch" style="background:${info.color};"></span><span>${info.label}</span>`;
+                    btn.onclick = function() {
+                        window.selectedShapeCat = catKey;
+                        renderCategoryOptions(type, catKey);
+                    };
+                    grid.appendChild(btn);
+                });
+            }
+
+            window.openShapeSaveModal = function() {
+                var minPts = window.measureMode === 'polygon' ? 3 : 2;
+                if (window.measurePoints.length < minPts) {
+                    alert(window.measureMode === 'polygon' ? "건물·구역을 저장하려면 최소 3개 이상의 꼭짓점을 찍어주세요." : "배관·선을 저장하려면 최소 2개 이상의 지점을 찍어주세요.");
+                    return;
+                }
+                window.modalEditOnlyKey = null;
+
+                var existingData = (window.editingShapeKey && window.shapeLayers[window.editingShapeKey])
+                    ? window.shapeLayers[window.editingShapeKey].data
+                    : null;
+
+                document.getElementById('shape-modal-title').innerText = existingData ? "💾 모양 및 구역 정보 수정 저장" : "💾 실측 구역·선 영구 저장";
+                document.getElementById('shape-name-input').value = existingData ? (existingData.name || "") : "";
+                document.getElementById('shape-height-modal-input').value = window.measureHeight || 0;
+                document.getElementById('shape-memo-input').value = existingData ? (existingData.memo || "") : "";
+                document.getElementById('shape-height-group').style.display = (window.measureMode === 'polygon') ? 'block' : 'none';
+                document.getElementById('shape-reshape-wrap').style.display = 'none';
+
+                var defaultCat = existingData ? existingData.category : (window.measureMode === 'polygon' ? 'building' : 'pipe');
+                renderCategoryOptions(window.measureMode, defaultCat);
+
+                document.getElementById('shape-modal').style.display = 'flex';
+            };
+
+            window.openShapeEditInfoModal = function(dbKey) {
+                var entry = window.shapeLayers[dbKey];
+                if (!entry || !entry.data) return;
+                map.closePopup();
+
+                var d = entry.data;
+                window.modalEditOnlyKey = dbKey;
+                document.getElementById('shape-modal-title').innerText = "✏️ " + (d.name || "구역") + " 정보 수정";
+                document.getElementById('shape-name-input').value = d.name || "";
+                document.getElementById('shape-height-modal-input').value = d.height || 0;
+                document.getElementById('shape-memo-input').value = d.memo || "";
+                document.getElementById('shape-height-group').style.display = (d.type === 'polygon') ? 'block' : 'none';
+                document.getElementById('shape-reshape-wrap').style.display = 'block';
+
+                renderCategoryOptions(d.type || 'polygon', d.category || 'building');
+                document.getElementById('shape-modal').style.display = 'flex';
+            };
+
+            window.startReshapeFromModal = function() {
+                var targetKey = window.modalEditOnlyKey;
+                if (!targetKey || !window.shapeLayers[targetKey]) return;
+                var inputPwd = prompt("구역 꼭짓점 모양을 수정하려면 관리자 비밀번호를 입력하세요:");
+                if (inputPwd === null) return;
+                var key = "";
+                try { key = btoa(inputPwd.trim()); } catch(e) { key = "invalid"; }
+                if (key !== ADMIN_HASH) {
+                    alert("비밀번호가 일치하지 않습니다.");
+                    return;
+                }
+                closeShapeModal();
+                openMeasureTool(window.shapeLayers[targetKey].data.type, targetKey);
+                showToast("📐 꼭짓점을 드래그하여 수정한 뒤 [수정저장]을 누르세요.");
+            };
+
+            window.closeShapeModal = function() {
+                document.getElementById('shape-modal').style.display = 'none';
+                window.modalEditOnlyKey = null;
+            };
+
+            window.saveShapeToFirebase = function() {
+                if (!database) { alert("데이터베이스가 연결되지 않았습니다."); return; }
+                var name = document.getElementById('shape-name-input').value.trim();
+                if (!name) { alert("구역 또는 배관 이름을 입력해주세요."); document.getElementById('shape-name-input').focus(); return; }
+
+                var catKey = window.selectedShapeCat || 'building';
+                var catInfo = SHAPE_CATEGORIES[catKey] || SHAPE_CATEGORIES['building'];
+                var heightVal = Math.max(0, parseFloat(document.getElementById('shape-height-modal-input').value) || 0);
+                var memoVal = document.getElementById('shape-memo-input').value.trim();
+
+                var now = new Date();
+                var dateStr = now.getFullYear() + "-" + String(now.getMonth()+1).padStart(2,'0') + "-" + String(now.getDate()).padStart(2,'0') + " " + String(now.getHours()).padStart(2,'0') + ":" + String(now.getMinutes()).padStart(2,'0');
+
+                var targetKey = window.modalEditOnlyKey || window.editingShapeKey;
+                var shapeType, ptsToSave;
+
+                if (window.modalEditOnlyKey && window.shapeLayers[window.modalEditOnlyKey]) {
+                    var oldData = window.shapeLayers[window.modalEditOnlyKey].data;
+                    shapeType = oldData.type || 'polygon';
+                    ptsToSave = oldData.points;
+                } else {
+                    shapeType = window.measureMode;
+                    ptsToSave = window.measurePoints.map(function(p) {
+                        return { lat: Number(p.lat.toFixed(7)), lng: Number(p.lng.toFixed(7)) };
+                    });
+                }
+
+                var metrics = calculateMetrics(shapeType, ptsToSave, heightVal);
+                var payload = {
+                    name: name,
+                    type: shapeType,
+                    category: catKey,
+                    color: catInfo.color,
+                    points: ptsToSave,
+                    height: shapeType === 'polygon' ? heightVal : 0,
+                    memo: memoVal,
+                    areaSqm: Number(metrics.areaSqm.toFixed(2)),
+                    perimeterM: Number(metrics.perimeterM.toFixed(2)),
+                    lengthM: Number(metrics.lengthM.toFixed(2)),
+                    writer: getAuthorName(),
+                    updatedAt: dateStr
+                };
+
+                var refPromise = targetKey
+                    ? database.ref('shapes/' + targetKey).update(payload)
+                    : database.ref('shapes').push().set(payload);
+
+                refPromise.then(function() {
+                    closeShapeModal();
+                    if (window.isDrawingMode) closeMeasureTool();
+                    setFilterState('shape', true); // 저장 즉시 지도에서 확인할 수 있도록 구역 레이어 ON
+                    showToast("✅ '" + name + "' 구역이 저장되었습니다.");
+                }).catch(function(err) {
+                    alert("저장 중 오류가 발생했습니다: " + err.message);
+                });
+            };
+
+            // 저장된 도형 개별 변 길이(m) 표시 토글
+            window.toggleSavedShapeDims = function(dbKey) {
+                var entry = window.shapeLayers[dbKey];
+                if (!entry) return;
+                entry.dimShown = !entry.dimShown;
+
+                if (entry.dimShown) {
+                    if (!entry.dimGroup) {
+                        entry.dimGroup = L.layerGroup();
+                        var pts = entry.data.points || [];
+                        for (var i = 0; i < pts.length - 1; i++) {
+                            var bm = createDimBadgeMarker(pts[i], pts[i + 1]);
+                            if (bm) bm.addTo(entry.dimGroup);
+                        }
+                        if (entry.data.type === 'polygon' && pts.length >= 3) {
+                            var closeBm = createDimBadgeMarker(pts[pts.length - 1], pts[0]);
+                            if (closeBm) closeBm.addTo(entry.dimGroup);
+                        }
+                    }
+                    if (activeFilters['shape']) entry.dimGroup.addTo(map);
+                    showToast("📏 '" + entry.data.name + "' 각 변의 길이를 표시합니다.");
+                } else {
+                    if (entry.dimGroup && map.hasLayer(entry.dimGroup)) {
+                        map.removeLayer(entry.dimGroup);
+                    }
+                    showToast("📏 변 길이 표시를 숨겼습니다.");
+                }
+            };
+
+            window.copySavedShapeInfo = function(dbKey) {
+                var entry = window.shapeLayers[dbKey];
+                if (!entry || !entry.data) return;
+                var d = entry.data;
+                var txt = buildReportText(d.name, d.type, d.points, d.height, d.memo);
+                copyTextToClipboard(txt);
+            };
+
+            window.deleteSavedShape = function(dbKey) {
+                var entry = window.shapeLayers[dbKey];
+                if (!entry) return;
+                var inputPwd = prompt("'" + (entry.data.name || "선택 구역") + "' 데이터를 영구 삭제하시겠습니까?\n(지도에서만 숨기려면 상단 [📐구역] 스위치를 끄세요)\n\n삭제하려면 관리자 비밀번호를 입력하세요:");
+                if (inputPwd !== null) {
+                    var key = "";
+                    try { key = btoa(inputPwd.trim()); } catch(e) { key = "invalid"; }
+                    if (key === ADMIN_HASH) {
+                        if (database) database.ref('shapes/' + dbKey).remove();
+                        showToast("🗑️ 구역이 영구 삭제되었습니다.");
+                    } else {
+                        alert("비밀번호가 일치하지 않습니다.");
+                    }
+                }
+            };
+
+            function buildSavedShapeLayer(dbKey, data) {
+                if (window.shapeLayers[dbKey]) {
+                    var oldEntry = window.shapeLayers[dbKey];
+                    if (window.shapesGroup.hasLayer(oldEntry.layer)) window.shapesGroup.removeLayer(oldEntry.layer);
+                    if (oldEntry.dimGroup && map.hasLayer(oldEntry.dimGroup)) map.removeLayer(oldEntry.dimGroup);
+                    delete window.shapeLayers[dbKey];
+                }
+
+                var pts = Array.isArray(data.points) ? data.points : Object.values(data.points || {});
+                if (pts.length < 2) return;
+
+                var type = data.type || 'polygon';
+                var catInfo = SHAPE_CATEGORIES[data.category] || SHAPE_CATEGORIES['building'];
+                var strokeColor = data.color || catInfo.color || '#3b82f6';
+                var latlngs = pts.map(function(p) { return [p.lat, p.lng]; });
+
+                var layer;
+                if (type === 'polygon' && pts.length >= 3) {
+                    layer = L.polygon(latlngs, {
+                        color: strokeColor,
+                        weight: 3,
+                        fillColor: strokeColor,
+                        fillOpacity: 0.25
+                    });
+                } else {
+                    layer = L.polyline(latlngs, {
+                        color: strokeColor,
+                        weight: 5,
+                        opacity: 0.9,
+                        dashArray: data.category === 'pipe' ? '10, 6' : null
+                    });
+                }
+
+                var m = calculateMetrics(type, pts, data.height);
+                var safeName = escapeHtml(data.name || "이름없음");
+
+                // 도형 위 요약 라벨 (구역 필터 ON일 때만 함께 표시됨)
+                var shortSpec = type === 'polygon'
+                    ? formatNum(m.areaSqm, 0) + "㎡ (" + formatNum(m.areaPyeong, 0) + "평)"
+                    : formatNum(m.lengthM, 1) + "m";
+                layer.bindTooltip(safeName + "<br><span style='color:#fde047;font-size:11px;'>" + shortSpec + "</span>", {
+                    permanent: true,
+                    direction: 'center',
+                    className: 'shape-tooltip'
+                });
+
+                // 클릭 팝업 구성
+                var rowsHtml = "";
+                if (type === 'polygon') {
+                    rowsHtml += `<tr><td class="k">바닥·옥상 면적</td><td class="v">${formatNum(m.areaSqm, 1)} ㎡ (${formatNum(m.areaPyeong, 1)} 평)</td></tr>`;
+                    rowsHtml += `<tr><td class="k">건물·구역 둘레</td><td class="v">${formatNum(m.perimeterM, 1)} m</td></tr>`;
+                    if (parseFloat(data.height) > 0) {
+                        rowsHtml += `<tr><td class="k">지정 높이/두께</td><td class="v">${data.height} m</td></tr>`;
+                        rowsHtml += `<tr><td class="k">추정 외벽면적</td><td class="v" style="color:#0284c7;">${formatNum(m.wallAreaSqm, 1)} ㎡ (${formatNum(m.wallAreaPyeong, 1)} 평)</td></tr>`;
+                        rowsHtml += `<tr><td class="k">옥상+외벽 합계</td><td class="v">${formatNum(m.totalSurfaceSqm, 1)} ㎡ (${formatNum(m.totalSurfacePyeong, 1)} 평)</td></tr>`;
+                        rowsHtml += `<tr><td class="k">추정 체적(부피)</td><td class="v">${formatNum(m.volumeCbm, 1)} ㎥</td></tr>`;
+                    }
+                } else {
+                    var kmNote = m.lengthM >= 1000 ? " (" + formatNum(m.lengthM / 1000, 2) + " km)" : "";
+                    rowsHtml += `<tr><td class="k">총 연장 길이</td><td class="v">${formatNum(m.lengthM, 1)} m${kmNote}</td></tr>`;
+                    rowsHtml += `<tr><td class="k">구간 수</td><td class="v">${pts.length - 1} 구간</td></tr>`;
+                }
+
+                var memoHtml = data.memo
+                    ? `<div class="shape-memo-box">📝 ${escapeHtml(data.memo).replace(/\n/g, '<br>')}</div>`
+                    : "";
+                var metaHtml = `<div class="shape-meta">👤 ${escapeHtml(data.writer || '관리자')} · ${escapeHtml(data.updatedAt || '')}</div>`;
+
+                var popupHtml = `
+                    <div class="shape-popup-wrap">
+                        <div class="shape-popup-head">
+                            <span class="shape-popup-title">${safeName}</span>
+                            <span class="shape-cat-badge" style="background:${strokeColor};">${catInfo.label}</span>
+                        </div>
+                        <table class="shape-spec-table">${rowsHtml}</table>
+                        ${memoHtml}
+                        ${metaHtml}
+                        <div class="shape-popup-btns">
+                            <button class="sp-btn sp-btn-dim" onclick="toggleSavedShapeDims('${dbKey}')">📏 변 길이 표시</button>
+                            <button class="sp-btn sp-btn-copy" onclick="copySavedShapeInfo('${dbKey}')">📋 실측 복사</button>
+                            <button class="sp-btn sp-btn-edit" onclick="openShapeEditInfoModal('${dbKey}')">✏️ 정보·모양 수정</button>
+                            <button class="sp-btn sp-btn-del" onclick="deleteSavedShape('${dbKey}')">🗑️ 삭제(관리자)</button>
+                        </div>
+                    </div>
+                `;
+                layer.bindPopup(popupHtml, { maxWidth: 300 });
+
+                // 도형 클릭 시 새 마커 생성 프롬프트가 뜨지 않도록 이벤트 버블링 차단
+                layer.on('click', function(ev) {
+                    window._shapeClickedAt = Date.now();
+                    L.DomEvent.stopPropagation(ev);
+                });
+
+                data.points = pts;
+                window.shapeLayers[dbKey] = {
+                    layer: layer,
+                    data: data,
+                    dimGroup: null,
+                    dimShown: false
+                };
+
+                refreshShapesDisplay();
+            }
+
+            // ================= 엑셀 다운로드 (구역 및 배관 실측대장 시트 추가) =================
             window.downloadExcel = function() {
                 var keys = Object.keys(window.markerLayers);
-                if(keys.length === 0) { alert("저장된 시설물이 없습니다."); return; }
+                var shapeKeys = Object.keys(window.shapeLayers);
+                if(keys.length === 0 && shapeKeys.length === 0) { alert("저장된 시설물이나 구역이 없습니다."); return; }
+
                 var colorNameMap = { 'red': '🚨 안전 위험', 'orange': '🚧 유지 보수', 'blue': '🔹 일반 시설', 'green': '✅ 조치 완료', 'lamp-on': '💡 가로등(ON)', 'lamp-off': '⚫ 가로등(OFF)' };
                 var colorPriority = { 'red': 1, 'orange': 2, 'lamp-on': 3, 'lamp-off': 4, 'blue': 5, 'green': 6 }; 
                 var exportList = []; var logExportList = [];
@@ -452,12 +1405,43 @@
                     }
                 });
                 exportList.sort(function(a, b) { return a.priority - b.priority; });
-                var excelData1 = [["상태 분류", "시설물 / 지점명", "비고"]]; exportList.forEach(function(item) { excelData1.push([item.status, item.name, ""]); });
-                var excelData2 = [["시설물 / 지점명", "점검/수리 일시", "작성 부서", "점검/수리 상세 내역"]]; logExportList.forEach(function(item) { excelData2.push(item); });
+
+                var excelData1 = [["상태 분류", "시설물 / 지점명", "비고"]];
+                exportList.forEach(function(item) { excelData1.push([item.status, item.name, ""]); });
+
+                var excelData2 = [["시설물 / 지점명", "점검/수리 일시", "작성 부서", "점검/수리 상세 내역"]];
+                logExportList.forEach(function(item) { excelData2.push(item); });
                 if (logExportList.length === 0) { excelData2.push(["-", "-", "-", "기록된 점검/수리 내역이 없습니다."]); }
+
+                var excelData3 = [["분류", "구역 / 건물 / 배관명", "바닥면적(㎡)", "바닥면적(평)", "둘레 / 연장(m)", "높이/두께(m)", "추정 외벽면적(㎡)", "추정 체적(㎥)", "상세 메모", "작성 부서", "최종 수정일"]];
+                shapeKeys.forEach(function(sk) {
+                    var d = window.shapeLayers[sk].data;
+                    var catLabel = (SHAPE_CATEGORIES[d.category] || SHAPE_CATEGORIES['building']).label;
+                    var m = calculateMetrics(d.type, d.points, d.height);
+                    var isPoly = d.type === 'polygon';
+                    excelData3.push([
+                        catLabel,
+                        d.name || "",
+                        isPoly ? Number(m.areaSqm.toFixed(1)) : "-",
+                        isPoly ? Number(m.areaPyeong.toFixed(1)) : "-",
+                        isPoly ? Number(m.perimeterM.toFixed(1)) : Number(m.lengthM.toFixed(1)),
+                        isPoly && d.height > 0 ? d.height : "-",
+                        isPoly && d.height > 0 ? Number(m.wallAreaSqm.toFixed(1)) : "-",
+                        isPoly && d.height > 0 ? Number(m.volumeCbm.toFixed(1)) : "-",
+                        d.memo || "",
+                        d.writer || "",
+                        d.updatedAt || ""
+                    ]);
+                });
+                if (shapeKeys.length === 0) {
+                    excelData3.push(["-", "저장된 실측 구역/배관이 없습니다.", "-", "-", "-", "-", "-", "-", "-", "-", "-"]);
+                }
+
                 var wb = XLSX.utils.book_new();
                 var ws1 = XLSX.utils.aoa_to_sheet(excelData1); ws1['!cols'] = [ {wch: 18}, {wch: 35}, {wch: 30} ]; XLSX.utils.book_append_sheet(wb, ws1, "현황 요약");
                 var ws2 = XLSX.utils.aoa_to_sheet(excelData2); ws2['!cols'] = [ {wch: 30}, {wch: 20}, {wch: 20}, {wch: 50} ]; XLSX.utils.book_append_sheet(wb, ws2, "점검 및 수리 대장");
+                var ws3 = XLSX.utils.aoa_to_sheet(excelData3); ws3['!cols'] = [ {wch: 20}, {wch: 28}, {wch: 14}, {wch: 14}, {wch: 15}, {wch: 13}, {wch: 17}, {wch: 14}, {wch: 35}, {wch: 16}, {wch: 18} ]; XLSX.utils.book_append_sheet(wb, ws3, "구역 및 배관 실측대장");
+
                 var today = new Date(); var dateTitle = today.getFullYear() + "년" + (today.getMonth()+1) + "월" + today.getDate() + "일";
                 XLSX.writeFile(wb, "양지파인_시설현황및수리대장_" + dateTitle + ".xlsx");
             };
@@ -470,13 +1454,29 @@
             window.searchMarker = function() {
                 var keyword = document.getElementById('searchInput').value.trim();
                 if (!keyword) { alert("검색할 이름을 입력해주세요."); return; }
+                // 1) 마커 검색
                 for (var key in window.markerLayers) {
                     if ((window.markerLayers[key].getTooltip().getContent() || "").includes(keyword)) {
-                        map.setView(window.markerLayers[key].getLatLng(), 20); window.markerLayers[key].openPopup();
+                        var m = window.markerLayers[key];
+                        var c = m.customColor;
+                        var grp = (c === 'lamp-on' || c === 'lamp-off') ? 'lamp' : (activeFilters[c] !== undefined ? c : 'blue');
+                        if (!activeFilters[grp]) setFilterState(grp, true);
+                        map.setView(m.getLatLng(), 20); m.openPopup();
                         if(window.innerWidth <= 1024) togglePanel(); return; 
                     }
                 }
-                alert("'" + keyword + "' 지점을 찾을 수 없습니다.");
+                // 2) 저장된 구역·배관 검색
+                for (var sKey in window.shapeLayers) {
+                    var entry = window.shapeLayers[sKey];
+                    var sName = (entry.data.name || "") + " " + (entry.data.memo || "");
+                    if (sName.includes(keyword)) {
+                        if (!activeFilters['shape']) setFilterState('shape', true);
+                        map.fitBounds(entry.layer.getBounds(), { maxZoom: 20, padding: [40, 40] });
+                        entry.layer.openPopup();
+                        if(window.innerWidth <= 1024) togglePanel(); return;
+                    }
+                }
+                alert("'" + keyword + "' 지점 또는 구역을 찾을 수 없습니다.");
             };
 
             window.openLogModal = function(dbKey, facilityName) {
@@ -557,7 +1557,7 @@
                     var onBtn = document.createElement('button'); onBtn.innerText = "💡 켜기(ON)";
                     onBtn.style.padding = "8px 10px"; onBtn.style.margin = "0 4px"; onBtn.style.borderRadius = "6px"; onBtn.style.border = "none"; onBtn.style.backgroundColor = "#facc15"; onBtn.style.color = "#422006"; onBtn.style.fontWeight = "bold"; onBtn.style.cursor = "pointer";
                     var offBtn = document.createElement('button'); offBtn.innerText = "⚫ 끄기(OFF)";
-                    offBtn.style.padding = "8px 10px"; onBtn.style.margin = "0 4px"; onBtn.style.borderRadius = "6px"; onBtn.style.border = "none"; onBtn.style.backgroundColor = "#475569"; offBtn.style.color = "white"; offBtn.style.fontWeight = "bold"; offBtn.style.cursor = "pointer";
+                    offBtn.style.padding = "8px 10px"; onBtn.style.margin = "0 4px"; onBtn.style.borderRadius = "6px"; onBtn.style.border = "none"; offBtn.style.backgroundColor = "#475569"; offBtn.style.color = "white"; offBtn.style.fontWeight = "bold"; offBtn.style.cursor = "pointer";
 
                     onBtn.onclick = function() { 
                         marker.setIcon(icons['lamp-on']); marker.customColor = 'lamp-on'; 
@@ -618,7 +1618,6 @@
                     actionDiv.appendChild(condoBtn);
                 }
 
-                // ★ 지점명에 '대시보드' 또는 '시설관리'가 포함되면 시설관리 대시보드 바로가기 버튼 표시
                 if (nameText.includes('대시보드') || nameText.includes('시설관리')) {
                     var dashBtn = document.createElement('button'); 
                     dashBtn.className = 'btn-dashboard'; 
@@ -652,6 +1651,7 @@
             }
 
             if(database) {
+                // 기존 마커 실시간 동기화
                 var markersRef = database.ref('markers');
                 markersRef.on('child_added', function(snapshot) {
                     var data = snapshot.val();
@@ -682,9 +1682,40 @@
                         window.markersGroup.removeLayer(marker); delete window.markerLayers[snapshot.key];
                     }
                 });
+
+                // ★ 신규 구역·배관(shapes) 실시간 동기화
+                var shapesRef = database.ref('shapes');
+                shapesRef.on('child_added', function(snapshot) {
+                    var data = snapshot.val();
+                    if (data) buildSavedShapeLayer(snapshot.key, data);
+                });
+                shapesRef.on('child_changed', function(snapshot) {
+                    var data = snapshot.val();
+                    if (data) buildSavedShapeLayer(snapshot.key, data);
+                });
+                shapesRef.on('child_removed', function(snapshot) {
+                    var entry = window.shapeLayers[snapshot.key];
+                    if (entry) {
+                        if (window.shapesGroup.hasLayer(entry.layer)) window.shapesGroup.removeLayer(entry.layer);
+                        if (entry.dimGroup && map.hasLayer(entry.dimGroup)) map.removeLayer(entry.dimGroup);
+                        delete window.shapeLayers[snapshot.key];
+                    }
+                });
             }
 
             map.on('click', function(e) {
+                // 도형 클릭 직후 또는 꼭짓점 드래그 직후에는 마커 추가 프롬프트 방지
+                if (Date.now() - (window._shapeClickedAt || 0) < 300) return;
+                if (Date.now() - (window._vertexInteractAt || 0) < 300) return;
+
+                // 측정 모드일 때는 꼭짓점 추가
+                if (window.isDrawingMode) {
+                    window.measurePoints.push({ lat: e.latlng.lat, lng: e.latlng.lng });
+                    redrawTempMeasure();
+                    return;
+                }
+
+                // 일반 모드일 때는 기존 마커 생성 유지
                 var newName = prompt("지점 이름 입력\n(💡 '가로등', '오렌지동', '그린동', '콘도', '시설관리 대시보드' 등)");
                 if (newName && newName.trim() !== "" && database) {
                     var initialColor = (newName.includes('가로등') || newName.includes('조명')) ? 'lamp-off' : 'blue'; 
