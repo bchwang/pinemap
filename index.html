@@ -34,6 +34,7 @@
             width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; 
             font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif; 
             background-color: #f1f5f9;
+            -webkit-font-smoothing: antialiased;
         }
         
         /* 로그인 UI */
@@ -43,39 +44,40 @@
             z-index: 100000; justify-content: center; align-items: center; 
         }
         .login-card {
-            background: rgba(255, 255, 255, 0.95);
+            background: rgba(255, 255, 255, 0.96);
             backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
-            border: 1px solid rgba(255, 255, 255, 1); border-radius: 32px;
-            padding: 45px 35px; width: 85%; max-width: 380px; text-align: center;
+            border: 1px solid rgba(255, 255, 255, 1); border-radius: 28px;
+            padding: 38px 32px; width: 86%; max-width: 360px; text-align: center;
             box-shadow: 0 30px 60px -15px rgba(0, 0, 0, 0.6);
-            animation: fadeIn 0.6s ease-out forwards;
+            animation: fadeIn 0.5s ease-out forwards;
+            box-sizing: border-box;
         }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
         
-        .login-logo { margin-bottom: 30px; }
-        .login-logo img { max-height: 55px; margin-bottom: 16px; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.05)); }
-        .login-logo h2 { color: #0f172a; font-size: 26px; font-weight: 900; margin: 0 0 6px 0; letter-spacing: -0.5px; }
-        .login-logo p { color: #64748b; font-size: 15px; margin: 0; font-weight: 600; letter-spacing: -0.3px; }
+        .login-logo { margin-bottom: 24px; }
+        .login-logo img { max-height: 48px; margin-bottom: 12px; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.05)); }
+        .login-logo h2 { color: #0f172a; font-size: 23px; font-weight: 900; margin: 0 0 5px 0; letter-spacing: -0.5px; }
+        .login-logo p { color: #64748b; font-size: 14px; margin: 0; font-weight: 600; letter-spacing: -0.2px; }
 
         .login-input { 
-            width: 100%; padding: 16px; margin-bottom: 14px; border-radius: 14px;
+            width: 100%; padding: 13px 15px; margin-bottom: 12px; border-radius: 12px;
             background: #f8fafc; border: 1px solid #e2e8f0;
-            color: #1e293b; font-size: 15px; font-weight: 600; font-family: inherit; box-sizing: border-box;
-            transition: all 0.3s ease; outline: none;
+            color: #1e293b; font-size: 14.5px; font-weight: 600; font-family: inherit; box-sizing: border-box;
+            transition: all 0.25s ease; outline: none;
         }
         .login-input::placeholder { color: #94a3b8; font-weight: 500; }
-        .login-input:focus { background: #ffffff; border-color: #3b82f6; box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.15); }
+        .login-input:focus { background: #ffffff; border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15); }
         
         .login-btn-submit {
-            width: 100%; padding: 16px; margin-top: 10px; border-radius: 14px; border: none;
+            width: 100%; padding: 14px; margin-top: 8px; border-radius: 12px; border: none;
             background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); color: white;
-            font-size: 17px; font-weight: 800; cursor: pointer; transition: all 0.3s ease;
-            box-shadow: 0 8px 20px rgba(29, 78, 216, 0.3);
+            font-size: 15.5px; font-weight: 800; cursor: pointer; transition: all 0.25s ease;
+            box-shadow: 0 8px 18px rgba(29, 78, 216, 0.28); font-family: inherit;
         }
-        .login-btn-submit:hover { transform: translateY(-2px); box-shadow: 0 12px 25px rgba(29, 78, 216, 0.4); }
+        .login-btn-submit:hover { transform: translateY(-1px); box-shadow: 0 10px 22px rgba(29, 78, 216, 0.36); }
         .login-btn-submit:active { transform: translateY(0); }
         
-        #login-error { color: #ef4444; font-size: 14px; font-weight: 700; margin-bottom: 15px; display: none; background: #fee2e2; padding: 10px; border-radius: 8px; border: 1px solid #fca5a5; }
+        #login-error { color: #ef4444; font-size: 13px; font-weight: 700; margin-bottom: 12px; display: none; background: #fee2e2; padding: 9px; border-radius: 8px; border: 1px solid #fca5a5; }
         
         /* 기본 앱 스타일 */
         #app-container { display: none; width: 100%; height: 100%; position: relative; }
@@ -98,105 +100,201 @@
         #map.drawing-active .leaflet-tooltip,
         #map.drawing-active .leaflet-overlay-pane path { pointer-events: none !important; }
 
-        .filter-panel { position: absolute; top: 15px; left: 50%; transform: translateX(-50%); z-index: 9999; background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(8px); padding: 10px 20px; border-radius: 30px; box-shadow: 0 6px 20px rgba(0,0,0,0.15); display: flex; gap: 15px; border: 1px solid rgba(0,0,0,0.05); pointer-events: auto; max-width: calc(100vw - 20px); box-sizing: border-box; overflow-x: auto; scrollbar-width: none; }
+        /* 상단 필터 바: 시야를 가리지 않는 슬림 캡슐형 */
+        .filter-panel {
+            position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 9999;
+            background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(8px);
+            padding: 7px 16px; border-radius: 26px; box-shadow: 0 4px 16px rgba(0,0,0,0.14);
+            display: flex; gap: 13px; border: 1px solid rgba(0,0,0,0.06);
+            pointer-events: auto; max-width: calc(100vw - 20px); box-sizing: border-box;
+            overflow-x: auto; scrollbar-width: none;
+        }
         .filter-panel::-webkit-scrollbar { display: none; }
-        .filter-item { display: flex; flex-direction: column; align-items: center; cursor: pointer; transition: all 0.2s ease; gap: 6px; pointer-events: auto; flex-shrink: 0; }
-        .filter-item:active { transform: scale(0.9); }
+        .filter-item { display: flex; flex-direction: column; align-items: center; cursor: pointer; transition: all 0.2s ease; gap: 4px; pointer-events: auto; flex-shrink: 0; }
+        .filter-item:active { transform: scale(0.92); }
         .filter-item.off { opacity: 0.35; filter: grayscale(80%); }
-        .filter-dot { width: 32px; height: 32px; border-radius: 50%; box-shadow: 0 2px 6px rgba(0,0,0,0.2); display: flex; justify-content: center; align-items: center; font-size: 16px; pointer-events: none; }
-        .filter-text { font-size: 14px; font-weight: 800; color: #1e293b; white-space: nowrap; pointer-events: none; }
+        .filter-dot { width: 28px; height: 28px; border-radius: 50%; box-shadow: 0 2px 5px rgba(0,0,0,0.18); display: flex; justify-content: center; align-items: center; font-size: 14px; pointer-events: none; }
+        .filter-text { font-size: 12.5px; font-weight: 800; color: #1e293b; white-space: nowrap; pointer-events: none; letter-spacing: -0.2px; }
 
-        .info-panel { position: absolute; top: 15px; right: 15px; z-index: 1005; background: rgba(255, 255, 255, 0.97); backdrop-filter: blur(8px); padding: 20px; border-radius: 16px; box-shadow: 0 8px 32px rgba(0,0,0,0.12); width: 360px; box-sizing: border-box; }
-        .close-btn { position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; font-size: 16px; border-radius: 50%; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 1001; }
-        .logout-btn { position: absolute; top: 15px; left: 15px; padding: 6px 12px; font-size: 13px; font-weight: 700; color: #ef4444; background: #fee2e2; border: 1px solid #fca5a5; border-radius: 6px; cursor: pointer; transition: all 0.2s; z-index: 1002; }
+        /* 우측 종합 관리 패널: PC 및 프로젝터 발표 시 지도를 가리지 않도록 균형 조정 */
+        .info-panel {
+            position: absolute; top: 12px; right: 12px; z-index: 1005;
+            background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(8px);
+            padding: 16px 18px; border-radius: 14px; box-shadow: 0 8px 28px rgba(0,0,0,0.13);
+            width: 310px; box-sizing: border-box;
+        }
+        .close-btn {
+            position: absolute; top: 10px; right: 10px; width: 30px; height: 30px;
+            font-size: 14px; border-radius: 50%; border: none; background: #f1f5f9; color: #334155;
+            cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 1001;
+        }
+        .close-btn:hover { background: #e2e8f0; }
+        .logout-btn {
+            position: absolute; top: 11px; left: 12px; padding: 5px 10px;
+            font-size: 12px; font-weight: 700; color: #ef4444; background: #fee2e2;
+            border: 1px solid #fca5a5; border-radius: 6px; cursor: pointer; transition: all 0.2s; z-index: 1002;
+            font-family: inherit;
+        }
         .logout-btn:hover { background: #fecaca; }
 
-        .info-toggle-btn { position: absolute; top: 15px; right: 15px; z-index: 1000; background: rgba(255, 255, 255, 0.97); padding: 12px 18px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); font-weight: 800; font-size: 15px; cursor: pointer; display: none; align-items: center; color: #0f172a; }
+        .info-toggle-btn {
+            position: absolute; top: 12px; right: 12px; z-index: 1000;
+            background: rgba(255, 255, 255, 0.96); padding: 9px 15px; border-radius: 8px;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.15); font-weight: 800; font-size: 13.5px;
+            cursor: pointer; display: none; align-items: center; color: #0f172a;
+        }
         
         /* 면적/거리 측정 진입 버튼 */
-        .measure-open-btn { position: absolute; top: 90px; left: 12px; z-index: 1000; background: #0f172a; color: #ffffff; padding: 12px 18px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.18); box-shadow: 0 6px 18px rgba(0,0,0,0.28); font-weight: 800; font-size: 14px; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: all 0.2s; font-family: inherit; }
+        .measure-open-btn {
+            position: absolute; top: 80px; left: 12px; z-index: 1000;
+            background: #0f172a; color: #ffffff; padding: 9px 14px; border-radius: 9px;
+            border: 1px solid rgba(255,255,255,0.18); box-shadow: 0 5px 15px rgba(0,0,0,0.26);
+            font-weight: 800; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 5px;
+            transition: all 0.2s; font-family: inherit;
+        }
         .measure-open-btn:hover { background: #1e293b; transform: translateY(-1px); }
 
-        .brand-logo-main { text-align: center; margin-bottom: 12px; margin-top: 25px; }
-        .brand-logo-main img { max-height: 46px; width: auto; }
-        .panel-title { margin: 0 0 16px 0; color: #1e293b; font-size: 18px; font-weight: 900; text-align: center; }
+        .brand-logo-main { text-align: center; margin-bottom: 8px; margin-top: 22px; }
+        .brand-logo-main img { max-height: 38px; width: auto; }
+        .panel-title { margin: 0 0 12px 0; color: #1e293b; font-size: 16.5px; font-weight: 900; text-align: center; letter-spacing: -0.3px; }
 
-        .weather-widget { background: #f8fafc; border-radius: 12px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
-        .weather-date { font-size: 14px; color: #475569; font-weight: 700; }
-        .weather-info { font-size: 15px; font-weight: 800; background: #ffffff; padding: 6px 14px; border-radius: 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); display: flex; align-items: center; gap: 4px; }
+        .weather-widget { background: #f8fafc; border-radius: 10px; padding: 9px 13px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border: 1px solid #f1f5f9; }
+        .weather-date { font-size: 13px; color: #475569; font-weight: 700; }
+        .weather-info { font-size: 13.5px; font-weight: 800; background: #ffffff; padding: 4px 11px; border-radius: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); display: flex; align-items: center; gap: 4px; }
 
-        .search-box { display: flex; margin-bottom: 18px; gap: 8px; }
-        .search-box input { flex: 1; padding: 12px 14px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 15px; outline: none; }
-        .search-box button { padding: 0 18px; background: #3b82f6; color: white; border: none; border-radius: 8px; font-weight: 800; font-size: 15px; cursor: pointer; }
+        .search-box { display: flex; margin-bottom: 12px; gap: 6px; }
+        .search-box input { flex: 1; min-width: 0; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13.5px; outline: none; font-family: inherit; }
+        .search-box input:focus { border-color: #3b82f6; }
+        .search-box button { padding: 0 14px; background: #3b82f6; color: white; border: none; border-radius: 8px; font-weight: 800; font-size: 13.5px; cursor: pointer; font-family: inherit; white-space: nowrap; }
 
         .dot-blue { background-color: #3b82f6; } .dot-red { background-color: #ef4444; } .dot-orange { background-color: #f97316; } .dot-green { background-color: #22c55e; } .dot-lamp { background-color: #1e293b; color: white; } .dot-shape { background-color: #6366f1; color: white; }
         
-        .action-btns { display: flex; gap: 10px; margin-top: 14px; border-top: 1px solid #e2e8f0; padding-top: 14px; }
-        .action-btn { flex: 1; padding: 13px 0; color: white; border: none; border-radius: 8px; font-size: 14px; font-weight: 800; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 6px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); font-family: inherit; }
-        .btn-excel { background-color: #10b981; } .btn-print { background-color: #475569; } .btn-measure-panel { background-color: #6366f1; width: 100%; margin-top: 12px; padding: 13px 0; }
+        .action-btns { display: flex; gap: 8px; margin-top: 10px; border-top: 1px solid #e2e8f0; padding-top: 10px; }
+        .action-btn { flex: 1; padding: 10px 0; color: white; border: none; border-radius: 8px; font-size: 13px; font-weight: 800; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 5px; box-shadow: 0 3px 5px rgba(0,0,0,0.05); font-family: inherit; }
+        .btn-excel { background-color: #10b981; } .btn-print { background-color: #475569; }
+        .btn-measure-panel { background-color: #6366f1; width: 100%; margin-top: 10px; padding: 10px 0; }
 
-        .guide-list { margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.6; }
-        .guide-list li { position: relative; padding-left: 16px; margin-bottom: 6px; font-weight: 500;}
-        .guide-list li::before { content: "•"; position: absolute; left: 0; top: 0; color: #94a3b8; font-weight: bold; font-size: 18px; }
+        .guide-list { margin: 0; padding: 0; list-style: none; font-size: 12.5px; line-height: 1.55; color: #334155; }
+        .guide-list li { position: relative; padding-left: 13px; margin-bottom: 4px; font-weight: 500; }
+        .guide-list li::before { content: "•"; position: absolute; left: 0; top: 0; color: #94a3b8; font-weight: bold; font-size: 14px; }
 
-        .custom-tooltip { background: rgba(15, 23, 42, 0.6) !important; border: none !important; color: white; font-weight: 500 !important; border-radius: 30px !important; font-size: 15px !important; padding: 6px 14px !important; box-shadow: 0 4px 10px rgba(0,0,0,0.2) !important; backdrop-filter: blur(4px); white-space: nowrap; letter-spacing: -0.3px; }
-        .shape-tooltip { background: rgba(15, 23, 42, 0.82) !important; border: 1px solid rgba(255,255,255,0.35) !important; color: #f8fafc !important; font-weight: 700 !important; border-radius: 8px !important; font-size: 13px !important; padding: 4px 10px !important; box-shadow: 0 4px 12px rgba(0,0,0,0.35) !important; text-align: center; line-height: 1.35; }
+        /* ★ 지도 마커 이름표 및 줌 배율 연동 자동 크기 조절 (지형 가림 최소화 + 선명한 가독성) */
+        #map .leaflet-tooltip.custom-tooltip {
+            background: rgba(15, 23, 42, 0.74) !important;
+            border: 1px solid rgba(255, 255, 255, 0.16) !important;
+            color: #ffffff !important;
+            font-weight: 600 !important;
+            border-radius: 14px !important;
+            font-size: 12.5px !important;
+            line-height: 1.25 !important;
+            padding: 3px 9px !important;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.25) !important;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            white-space: nowrap;
+            letter-spacing: -0.2px;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.45);
+        }
+        #map.zoom-low .leaflet-tooltip.custom-tooltip {
+            font-size: 11px !important;
+            padding: 2px 7px !important;
+            background: rgba(15, 23, 42, 0.68) !important;
+        }
+        #map.zoom-high .leaflet-tooltip.custom-tooltip {
+            font-size: 13.5px !important;
+            padding: 4px 10px !important;
+        }
+
+        /* 구역·배관 요약 라벨 */
+        #map .leaflet-tooltip.shape-tooltip {
+            background: rgba(15, 23, 42, 0.82) !important;
+            border: 1px solid rgba(255,255,255,0.3) !important;
+            color: #f8fafc !important;
+            font-weight: 700 !important;
+            border-radius: 7px !important;
+            font-size: 11.5px !important;
+            padding: 3px 8px !important;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.3) !important;
+            text-align: center;
+            line-height: 1.3;
+        }
+        #map.zoom-low .leaflet-tooltip.shape-tooltip {
+            font-size: 10.5px !important;
+            padding: 2px 6px !important;
+        }
+        #map.zoom-high .leaflet-tooltip.shape-tooltip {
+            font-size: 12.5px !important;
+            padding: 4px 9px !important;
+        }
+
         .leaflet-tooltip-top:before, .leaflet-tooltip-bottom:before, .leaflet-tooltip-left:before, .leaflet-tooltip-right:before { display: none !important; }
-        .editable-popup { font-weight: 600 !important; padding: 10px; border: 2px solid #e2e8f0; border-radius: 8px; outline: none; min-width: 150px; text-align: center; font-size: 16px !important; color: #1e293b; transition: border-color 0.2s; letter-spacing: 0px; }
+        .leaflet-control-attribution { font-size: 11px !important; background: rgba(255,255,255,0.75) !important; padding: 2px 7px !important; border-radius: 6px 0 0 0; }
+
+        .editable-popup {
+            font-weight: 700 !important; padding: 8px 10px; border: 1.5px solid #cbd5e1;
+            border-radius: 8px; outline: none; min-width: 145px; text-align: center;
+            font-size: 14.5px !important; color: #1e293b; transition: border-color 0.2s;
+        }
+        .editable-popup:focus { border-color: #3b82f6; }
         
-        .voice-fab { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); z-index: 1000; background-color: #8b5cf6; color: white; padding: 16px 26px; border-radius: 30px; font-size: 16px; font-weight: 800; border: none; box-shadow: 0 6px 20px rgba(139, 92, 246, 0.4); cursor: pointer; display: flex; align-items: center; gap: 8px; font-family: inherit; }
+        .voice-fab {
+            position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 1000;
+            background-color: #8b5cf6; color: white; padding: 11px 20px; border-radius: 26px;
+            font-size: 14px; font-weight: 800; border: none; box-shadow: 0 5px 16px rgba(139, 92, 246, 0.38);
+            cursor: pointer; display: flex; align-items: center; gap: 6px; font-family: inherit; white-space: nowrap;
+        }
         
         /* 측정 컨트롤 독 (하단 플로팅) */
-        .measure-dock { display: none; position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 9998; width: calc(100% - 24px); max-width: 470px; background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(12px); color: #f8fafc; border-radius: 18px; padding: 14px 16px; box-shadow: 0 12px 36px rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.14); box-sizing: border-box; }
-        .md-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 10px; }
-        .md-tabs { display: flex; gap: 6px; flex: 1; }
-        .md-tab { flex: 1; padding: 9px 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.06); color: #cbd5e1; font-size: 13px; font-weight: 800; cursor: pointer; font-family: inherit; transition: all 0.15s; }
-        .md-tab.active { background: #3b82f6; border-color: #60a5fa; color: #ffffff; box-shadow: 0 2px 10px rgba(59,130,246,0.4); }
-        .md-dim-btn { padding: 9px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.08); color: #fde047; font-size: 12px; font-weight: 800; cursor: pointer; font-family: inherit; white-space: nowrap; }
+        .measure-dock { display: none; position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 9998; width: calc(100% - 24px); max-width: 440px; background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(12px); color: #f8fafc; border-radius: 16px; padding: 12px 14px; box-shadow: 0 12px 32px rgba(0,0,0,0.42); border: 1px solid rgba(255,255,255,0.14); box-sizing: border-box; }
+        .md-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px; }
+        .md-tabs { display: flex; gap: 5px; flex: 1; }
+        .md-tab { flex: 1; padding: 8px 6px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.06); color: #cbd5e1; font-size: 12.5px; font-weight: 800; cursor: pointer; font-family: inherit; transition: all 0.15s; }
+        .md-tab.active { background: #3b82f6; border-color: #60a5fa; color: #ffffff; box-shadow: 0 2px 8px rgba(59,130,246,0.38); }
+        .md-dim-btn { padding: 8px 9px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.08); color: #fde047; font-size: 11.5px; font-weight: 800; cursor: pointer; font-family: inherit; white-space: nowrap; }
         .md-dim-btn.off { color: #94a3b8; opacity: 0.6; }
-        .md-close { width: 34px; height: 34px; border-radius: 10px; border: none; background: rgba(239,68,68,0.2); color: #fca5a5; font-size: 16px; font-weight: 900; cursor: pointer; flex-shrink: 0; }
+        .md-close { width: 32px; height: 32px; border-radius: 9px; border: none; background: rgba(239,68,68,0.2); color: #fca5a5; font-size: 15px; font-weight: 900; cursor: pointer; flex-shrink: 0; }
         
-        .md-result-box { background: rgba(30, 41, 59, 0.9); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 11px 13px; margin-bottom: 10px; }
-        .md-hint { font-size: 13px; color: #cbd5e1; line-height: 1.45; font-weight: 600; text-align: center; }
-        .md-metrics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-        .md-metric { background: rgba(15, 23, 42, 0.65); padding: 8px 10px; border-radius: 8px; }
+        .md-result-box { background: rgba(30, 41, 59, 0.9); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 10px 12px; margin-bottom: 9px; }
+        .md-hint { font-size: 12.5px; color: #cbd5e1; line-height: 1.45; font-weight: 600; text-align: center; }
+        .md-metrics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+        .md-metric { background: rgba(15, 23, 42, 0.65); padding: 7px 9px; border-radius: 8px; }
         .md-metric.full { grid-column: 1 / -1; }
         .md-label { font-size: 11px; color: #94a3b8; font-weight: 700; margin-bottom: 2px; }
-        .md-val { font-size: 16px; font-weight: 900; color: #ffffff; letter-spacing: -0.3px; }
-        .md-val .sub { font-size: 13px; color: #38bdf8; font-weight: 800; margin-left: 4px; }
-        .md-val .sub-yellow { font-size: 13px; color: #fde047; font-weight: 800; margin-left: 4px; }
+        .md-val { font-size: 14.5px; font-weight: 900; color: #ffffff; letter-spacing: -0.3px; }
+        .md-val .sub { font-size: 12px; color: #38bdf8; font-weight: 800; margin-left: 3px; }
+        .md-val .sub-yellow { font-size: 12px; color: #fde047; font-weight: 800; margin-left: 3px; }
 
-        .md-height-row { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(255,255,255,0.12); flex-wrap: wrap; }
-        .md-height-label { font-size: 12px; font-weight: 800; color: #cbd5e1; white-space: nowrap; }
-        .md-height-input { width: 62px; padding: 6px 8px; border-radius: 7px; border: 1px solid #475569; background: #0f172a; color: #ffffff; font-size: 13px; font-weight: 800; text-align: center; outline: none; font-family: inherit; }
-        .md-chip { padding: 5px 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.08); color: #e2e8f0; font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit; }
+        .md-height-row { display: flex; align-items: center; gap: 5px; margin-top: 7px; padding-top: 7px; border-top: 1px dashed rgba(255,255,255,0.12); flex-wrap: wrap; }
+        .md-height-label { font-size: 11.5px; font-weight: 800; color: #cbd5e1; white-space: nowrap; }
+        .md-height-input { width: 58px; padding: 5px 7px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #ffffff; font-size: 12.5px; font-weight: 800; text-align: center; outline: none; font-family: inherit; }
+        .md-chip { padding: 4px 7px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.08); color: #e2e8f0; font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit; }
         .md-chip:hover { background: rgba(59,130,246,0.35); border-color: #60a5fa; }
 
         .md-actions { display: flex; gap: 6px; }
-        .md-btn { flex: 1; padding: 10px 6px; border-radius: 10px; border: none; font-size: 13px; font-weight: 800; cursor: pointer; font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; }
+        .md-btn { flex: 1; padding: 9px 5px; border-radius: 9px; border: none; font-size: 12.5px; font-weight: 800; cursor: pointer; font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; }
         .md-btn-undo { background: #334155; color: #f1f5f9; }
         .md-btn-clear { background: #475569; color: #f1f5f9; }
         .md-btn-copy { background: #0ea5e9; color: #ffffff; }
         .md-btn-save { background: #10b981; color: #ffffff; flex: 1.25; }
 
         /* 꼭짓점 핸들 및 변 길이 배지 */
-        .vertex-dot { width: 14px; height: 14px; background: #ffffff; border: 3px solid #2563eb; border-radius: 50%; box-shadow: 0 2px 6px rgba(0,0,0,0.45); box-sizing: border-box; }
+        .vertex-dot { width: 13px; height: 13px; background: #ffffff; border: 2.5px solid #2563eb; border-radius: 50%; box-shadow: 0 2px 5px rgba(0,0,0,0.45); box-sizing: border-box; }
         .vertex-dot.first { border-color: #ef4444; transform: scale(1.1); }
-        .dim-badge { background: rgba(15, 23, 42, 0.85); color: #fde047; font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 5px; border: 1px solid rgba(253, 224, 71, 0.4); white-space: nowrap; box-shadow: 0 2px 4px rgba(0,0,0,0.3); pointer-events: none; transform: translate(-50%, -50%); display: inline-block; }
+        .dim-badge { background: rgba(15, 23, 42, 0.84); color: #fde047; font-size: 10.5px; font-weight: 800; padding: 2px 5px; border-radius: 5px; border: 1px solid rgba(253, 224, 71, 0.38); white-space: nowrap; box-shadow: 0 2px 4px rgba(0,0,0,0.3); pointer-events: none; transform: translate(-50%, -50%); display: inline-block; }
 
         /* 저장된 구역 팝업 스타일 */
-        .shape-popup-wrap { min-width: 230px; font-family: 'Pretendard', sans-serif; color: #1e293b; }
-        .shape-popup-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; border-bottom: 2px solid #f1f5f9; padding-bottom: 8px; margin-bottom: 8px; }
-        .shape-popup-title { font-size: 16px; font-weight: 900; color: #0f172a; word-break: keep-all; }
+        .shape-popup-wrap { min-width: 220px; font-family: 'Pretendard', sans-serif; color: #1e293b; }
+        .shape-popup-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; border-bottom: 2px solid #f1f5f9; padding-bottom: 7px; margin-bottom: 7px; }
+        .shape-popup-title { font-size: 15px; font-weight: 900; color: #0f172a; word-break: keep-all; }
         .shape-cat-badge { font-size: 11px; font-weight: 800; padding: 3px 7px; border-radius: 6px; color: white; white-space: nowrap; }
-        .shape-spec-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 8px; }
-        .shape-spec-table td { padding: 5px 2px; border-bottom: 1px dashed #e2e8f0; }
+        .shape-spec-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 8px; }
+        .shape-spec-table td { padding: 4px 2px; border-bottom: 1px dashed #e2e8f0; }
         .shape-spec-table td.k { color: #64748b; font-weight: 700; width: 42%; }
         .shape-spec-table td.v { color: #0f172a; font-weight: 800; text-align: right; }
-        .shape-memo-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 7px 9px; font-size: 12px; color: #334155; margin-bottom: 8px; line-height: 1.45; word-break: break-word; }
-        .shape-meta { font-size: 11px; color: #94a3b8; text-align: right; margin-bottom: 8px; font-weight: 600; }
+        .shape-memo-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px 8px; font-size: 12px; color: #334155; margin-bottom: 7px; line-height: 1.45; word-break: break-word; }
+        .shape-meta { font-size: 11px; color: #94a3b8; text-align: right; margin-bottom: 7px; font-weight: 600; }
         .shape-popup-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
-        .sp-btn { padding: 8px 6px; border-radius: 6px; border: none; font-size: 12px; font-weight: 800; cursor: pointer; font-family: inherit; }
+        .sp-btn { padding: 7px 6px; border-radius: 6px; border: none; font-size: 12px; font-weight: 800; cursor: pointer; font-family: inherit; }
         .sp-btn-dim { background: #fef9c3; color: #854d0e; border: 1px solid #fde047; }
         .sp-btn-copy { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
         .sp-btn-edit { background: #f1f5f9; color: #1e293b; border: 1px solid #cbd5e1; }
@@ -204,84 +302,182 @@
 
         /* 모달 공통 및 구역 저장 모달 */
         .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); z-index: 10050; justify-content: center; align-items: center; }
-        .log-modal { background: white; width: 90%; max-width: 400px; border-radius: 14px; display: flex; flex-direction: column; max-height: 85vh; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,0.25); }
-        .log-header { padding: 16px 20px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
-        .log-title { font-size: 16px; font-weight: 800; margin: 0; color: #0f172a; }
-        .log-close { width: 34px; height: 34px; background: #e2e8f0; border-radius: 50%; border: none; font-size: 18px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-        .log-body { padding: 15px; overflow-y: auto; flex: 1; background: #f1f5f9; }
-        .log-list { display: flex; flex-direction: column; gap: 10px; }
-        .log-item { background: white; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0; box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
-        .log-date-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; border-bottom: 1px dashed #e2e8f0; padding-bottom: 6px; }
-        .log-date { font-size: 13px; color: #64748b; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+        .log-modal { background: white; width: 90%; max-width: 390px; border-radius: 14px; display: flex; flex-direction: column; max-height: 84vh; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,0.25); }
+        .log-header { padding: 14px 18px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
+        .log-title { font-size: 15.5px; font-weight: 800; margin: 0; color: #0f172a; }
+        .log-close { width: 30px; height: 30px; background: #e2e8f0; border-radius: 50%; border: none; font-size: 15px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+        .log-body { padding: 14px; overflow-y: auto; flex: 1; background: #f1f5f9; }
+        .log-list { display: flex; flex-direction: column; gap: 9px; }
+        .log-empty { text-align: center; color: #64748b; font-size: 13px; padding: 22px 10px; font-weight: 600; }
+        .log-item { background: white; padding: 11px; border-radius: 8px; border: 1px solid #e2e8f0; box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
+        .log-date-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; border-bottom: 1px dashed #e2e8f0; padding-bottom: 5px; gap: 4px; flex-wrap: wrap; }
+        .log-date { font-size: 12px; color: #64748b; font-weight: 700; display: flex; align-items: center; gap: 5px; }
         .log-writer-badge { background: #e2e8f0; color: #334155; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 800; }
-        .log-actions { display: flex; gap: 6px; }
-        .log-action-btn { background: #f8fafc; border: 1px solid #e2e8f0; font-size: 12px; font-weight: 700; cursor: pointer; padding: 4px 8px; border-radius: 4px; }
-        .log-text { font-size: 14px; line-height: 1.5; word-break: break-word; font-weight: 500; }
-        .log-footer { padding: 15px; background: white; border-top: 1px solid #e2e8f0; display: flex; flex-direction: column; gap: 8px; }
-        .log-input { width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; resize: none; font-family: inherit; outline: none; box-sizing: border-box; }
-        .log-submit-btn { background: #3b82f6; color: white; border: none; padding: 12px; border-radius: 6px; font-weight: 800; font-size: 14px; cursor: pointer; font-family: inherit; }
+        .log-actions { display: flex; gap: 5px; }
+        .log-action-btn { background: #f8fafc; border: 1px solid #e2e8f0; font-size: 11.5px; font-weight: 700; cursor: pointer; padding: 3px 7px; border-radius: 4px; font-family: inherit; }
+        .log-text { font-size: 13.5px; line-height: 1.5; word-break: break-word; font-weight: 500; color: #1e293b; }
+        .log-footer { padding: 13px 14px; background: white; border-top: 1px solid #e2e8f0; display: flex; flex-direction: column; gap: 8px; }
+        .log-input { width: 100%; padding: 10px 11px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 13.5px; resize: none; font-family: inherit; outline: none; box-sizing: border-box; }
+        .log-input:focus { border-color: #3b82f6; }
+        .log-submit-btn { background: #3b82f6; color: white; border: none; padding: 11px; border-radius: 7px; font-weight: 800; font-size: 13.5px; cursor: pointer; font-family: inherit; }
 
-        .form-group { margin-bottom: 12px; }
-        .form-label { display: block; font-size: 13px; font-weight: 800; color: #334155; margin-bottom: 5px; }
-        .form-control { width: 100%; padding: 11px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; font-family: inherit; font-weight: 600; box-sizing: border-box; outline: none; background: #ffffff; }
-        .form-control:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.15); }
+        .form-group { margin-bottom: 11px; }
+        .form-label { display: block; font-size: 12.5px; font-weight: 800; color: #334155; margin-bottom: 5px; }
+        .form-control { width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13.5px; font-family: inherit; font-weight: 600; box-sizing: border-box; outline: none; background: #ffffff; }
+        .form-control:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.14); }
         .cat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-        .cat-option { padding: 9px 10px; border-radius: 8px; border: 2px solid #e2e8f0; background: #ffffff; font-size: 13px; font-weight: 800; cursor: pointer; text-align: left; display: flex; align-items: center; gap: 6px; font-family: inherit; color: #1e293b; }
+        .cat-option { padding: 8px 9px; border-radius: 8px; border: 1.5px solid #e2e8f0; background: #ffffff; font-size: 12.5px; font-weight: 800; cursor: pointer; text-align: left; display: flex; align-items: center; gap: 6px; font-family: inherit; color: #1e293b; }
         .cat-option.selected { border-color: #2563eb; background: #eff6ff; }
-        .cat-swatch { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+        .cat-swatch { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; }
 
         /* 토스트 알림 */
-        .toast-msg { position: fixed; top: 82px; left: 50%; transform: translateX(-50%); background: rgba(15, 23, 42, 0.92); color: #ffffff; padding: 10px 18px; border-radius: 30px; font-size: 14px; font-weight: 800; z-index: 10100; box-shadow: 0 6px 20px rgba(0,0,0,0.3); display: none; white-space: nowrap; pointer-events: none; }
+        .toast-msg {
+            position: fixed; top: 74px; left: 50%; transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.92); color: #ffffff; padding: 8px 16px;
+            border-radius: 24px; font-size: 13px; font-weight: 700; z-index: 10100;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.28); display: none;
+            max-width: calc(100vw - 28px); text-align: center; line-height: 1.35; pointer-events: none;
+        }
         
         /* 팝업 내부 연동 버튼 */
-        .btn-log-open { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; width: 100%; padding: 10px; margin-top: 8px; border-radius: 6px; font-weight: 800; font-size: 14px; cursor: pointer; }
-        .btn-yustel { background: #f39c12; color: white; border: none; width: 100%; padding: 10px; margin-top: 6px; border-radius: 6px; font-weight: 800; font-size: 14px; cursor: pointer; }
-        .btn-condo { background: #0ea5e9; color: white; border: none; width: 100%; padding: 10px; margin-top: 6px; border-radius: 6px; font-weight: 800; font-size: 14px; cursor: pointer; }
-        .btn-dashboard { background: #6366f1; color: white; border: none; width: 100%; padding: 10px; margin-top: 6px; border-radius: 6px; font-weight: 800; font-size: 14px; cursor: pointer; }
-        .btn-orca { background: linear-gradient(135deg, #0f172a 0%, #0284c7 100%); color: white; border: none; width: 100%; padding: 10px; margin-top: 6px; border-radius: 6px; font-weight: 800; font-size: 14px; cursor: pointer; }
+        .btn-log-open { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; width: 100%; padding: 8px 10px; margin-top: 7px; border-radius: 6px; font-weight: 800; font-size: 13px; cursor: pointer; font-family: inherit; }
+        .btn-yustel { background: #f39c12; color: white; border: none; width: 100%; padding: 8px 10px; margin-top: 5px; border-radius: 6px; font-weight: 800; font-size: 13px; cursor: pointer; font-family: inherit; }
+        .btn-condo { background: #0ea5e9; color: white; border: none; width: 100%; padding: 8px 10px; margin-top: 5px; border-radius: 6px; font-weight: 800; font-size: 13px; cursor: pointer; font-family: inherit; }
+        .btn-dashboard { background: #6366f1; color: white; border: none; width: 100%; padding: 8px 10px; margin-top: 5px; border-radius: 6px; font-weight: 800; font-size: 13px; cursor: pointer; font-family: inherit; }
+        .btn-orca { background: linear-gradient(135deg, #0f172a 0%, #0284c7 100%); color: white; border: none; width: 100%; padding: 8px 10px; margin-top: 5px; border-radius: 6px; font-weight: 800; font-size: 13px; cursor: pointer; font-family: inherit; }
 
-        @media (max-width: 1024px) {
-            .filter-panel { top: 10px; padding: 10px 14px; gap: 11px; width: auto; max-width: calc(100vw - 16px); z-index: 9999; }
-            .filter-dot { width: 36px; height: 36px; font-size: 18px; } 
-            .filter-text { font-size: 14px !important; font-weight: 900 !important; } 
-            
-            .info-panel { top: auto !important; bottom: 85px !important; right: 10px !important; left: 10px !important; width: auto !important; max-width: none !important; }
-            .close-btn { top: -14px !important; right: -8px !important; width: 44px !important; height: 44px !important; font-size: 20px !important; background: #1e293b !important; color: #ffffff !important; border: 3px solid #ffffff !important; }
-            .logout-btn { font-size: 15px !important; padding: 10px 16px !important; }
+        /* 1) 대형 와이드 모니터 및 대형 컨퍼런스 스크린 (1600px 이상) */
+        @media (min-width: 1600px) {
+            #map .leaflet-tooltip.custom-tooltip { font-size: 13px !important; padding: 3.5px 10px !important; }
+            #map.zoom-low .leaflet-tooltip.custom-tooltip { font-size: 11.5px !important; padding: 2.5px 8px !important; }
+            #map.zoom-high .leaflet-tooltip.custom-tooltip { font-size: 14px !important; padding: 4.5px 11px !important; }
+            .info-panel { width: 325px; }
+        }
 
-            .panel-title { font-size: 20px !important; margin-bottom: 15px !important; margin-top: 2px !important; } 
-            .weather-widget { padding: 14px !important; margin-bottom: 15px !important; }
-            .weather-date { font-size: 15px !important; } 
-            .weather-info { font-size: 16px !important; } 
-            
-            .search-box input { font-size: 16px !important; padding: 14px !important; } 
-            .search-box button { font-size: 16px !important; padding: 0 20px !important; } 
-            
-            .guide-list { font-size: 15px !important; margin-bottom: 12px !important; font-weight: 600 !important; } 
-            .guide-list li { margin-bottom: 6px !important; padding-left: 18px !important; }
-            .guide-list li::before { font-size: 19px !important; top: -1px !important; }
+        /* 2) 회의실 프로젝터(1024x768, 1280x720) 및 배율 적용 노트북 (769px ~ 1280px) */
+        @media (min-width: 769px) and (max-width: 1280px) {
+            .info-panel { width: 285px; padding: 14px 15px; }
+            .brand-logo-main { margin-top: 20px; margin-bottom: 6px; }
+            .brand-logo-main img { max-height: 34px; }
+            .panel-title { font-size: 15.5px; margin-bottom: 10px; }
+            .weather-widget { padding: 8px 11px; margin-bottom: 10px; }
+            .weather-date { font-size: 12.5px; }
+            .weather-info { font-size: 13px; padding: 4px 9px; }
+            .search-box { margin-bottom: 10px; }
+            .search-box input { padding: 8px 10px; font-size: 13px; }
+            .search-box button { padding: 0 12px; font-size: 13px; }
+            .guide-list { font-size: 12px; line-height: 1.5; }
+            .action-btn { padding: 9px 0; font-size: 12.5px; }
+            #map .leaflet-tooltip.custom-tooltip { font-size: 12px !important; padding: 2.5px 8px !important; }
+            #map.zoom-low .leaflet-tooltip.custom-tooltip { font-size: 10.5px !important; padding: 2px 6px !important; }
+            #map.zoom-high .leaflet-tooltip.custom-tooltip { font-size: 13px !important; padding: 3.5px 9px !important; }
+        }
 
-            .action-btn { font-size: 16px !important; padding: 14px 0 !important; } 
-            
-            .info-toggle-btn { top: auto !important; bottom: 90px !important; right: 15px !important; padding: 14px 20px !important; font-size: 16px !important; font-weight: 900 !important; z-index: 1000; }
-            .measure-open-btn { top: auto !important; bottom: 90px !important; left: 15px !important; padding: 14px 18px !important; font-size: 16px !important; font-weight: 900 !important; border-radius: 8px !important; z-index: 1000; }
-            .voice-fab { bottom: 20px !important; font-size: 17px !important; font-weight: 900 !important; padding: 15px 22px !important; width: 90% !important; justify-content: center !important; z-index: 1000; } 
-            
-            div.leaflet-tooltip.custom-tooltip { font-size: 20px !important; padding: 10px 18px !important; font-weight: 700 !important; background: rgba(15, 23, 42, 0.75) !important; box-shadow: 0 6px 16px rgba(0,0,0,0.4) !important;}
-            .leaflet-popup-content .editable-popup { font-size: 20px !important; padding: 16px !important; font-weight: 700 !important; width: 100% !important; box-sizing: border-box !important; }
-            
-            .log-title { font-size: 18px !important; font-weight: 900 !important;}
-            .log-action-btn { font-size: 14px !important; padding: 8px 12px !important; } 
-            .log-date { font-size: 14px !important; font-weight: 700 !important; }
-            .log-writer-badge { font-size: 12px !important; padding: 3px 6px !important; }
-            .log-text { font-size: 16px !important; font-weight: 600 !important; }
-            .log-input { font-size: 16px !important; padding: 16px !important; }
-            .log-submit-btn, .btn-log-open, .btn-yustel, .btn-condo, .btn-dashboard, .btn-orca { font-size: 16px !important; padding: 16px !important; font-weight: 800 !important; }
+        /* 3) 휴대폰 및 소형 세로형 기기 (768px 이하) */
+        @media (max-width: 768px) {
+            .login-card { padding: 32px 24px; border-radius: 24px; }
+            .login-logo h2 { font-size: 21px; }
+            .login-input { font-size: 16px; padding: 12px 14px; } /* iOS 자동 줌인 방지용 16px */
+            .login-btn-submit { font-size: 15px; padding: 13px; }
 
-            .measure-dock { bottom: 12px; width: calc(100% - 16px); padding: 13px 14px; }
-            .md-tab { font-size: 14px; padding: 10px 8px; }
-            .md-btn { font-size: 14px; padding: 12px 6px; }
-            .vertex-dot { width: 18px; height: 18px; border-width: 3px; }
+            .filter-panel { top: 10px; padding: 6px 12px; gap: 10px; width: auto; max-width: calc(100vw - 16px); z-index: 9999; }
+            .filter-dot { width: 27px; height: 27px; font-size: 13.5px; }
+            .filter-text { font-size: 11.5px !important; font-weight: 800 !important; }
+            
+            .info-panel {
+                top: auto !important;
+                bottom: 68px !important;
+                bottom: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
+                right: 10px !important; left: 10px !important;
+                width: auto !important; max-width: none !important;
+                max-height: 62vh; overflow-y: auto;
+                padding: 15px 16px !important; border-radius: 14px !important;
+            }
+            .close-btn { top: 10px !important; right: 10px !important; width: 32px !important; height: 32px !important; font-size: 15px !important; background: #1e293b !important; color: #ffffff !important; }
+            .logout-btn { top: 10px !important; left: 12px !important; font-size: 12px !important; padding: 6px 11px !important; }
+
+            .brand-logo-main { margin-top: 18px !important; margin-bottom: 6px !important; }
+            .brand-logo-main img { max-height: 34px !important; }
+            .panel-title { font-size: 16.5px !important; margin-bottom: 11px !important; }
+            .weather-widget { padding: 9px 12px !important; margin-bottom: 11px !important; }
+            .weather-date { font-size: 13px !important; }
+            .weather-info { font-size: 13.5px !important; }
+            
+            .search-box { margin-bottom: 11px !important; }
+            .search-box input { font-size: 16px !important; padding: 9px 12px !important; } /* iOS 포커스 자동 확대 방지 */
+            .search-box button { font-size: 14px !important; padding: 0 16px !important; }
+            
+            .guide-list { font-size: 12.5px !important; margin-bottom: 8px !important; line-height: 1.5 !important; }
+            .guide-list li { margin-bottom: 4px !important; padding-left: 14px !important; }
+            .guide-list li::before { font-size: 14px !important; top: 0 !important; }
+
+            .action-btns { margin-top: 9px !important; padding-top: 9px !important; }
+            .action-btn { font-size: 13.5px !important; padding: 10px 0 !important; }
+            
+            .info-toggle-btn {
+                top: auto !important;
+                bottom: 68px !important;
+                bottom: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
+                right: 12px !important; padding: 9px 14px !important;
+                font-size: 13px !important; font-weight: 800 !important; z-index: 1000;
+            }
+            .measure-open-btn {
+                top: auto !important;
+                bottom: 68px !important;
+                bottom: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
+                left: 12px !important; padding: 9px 13px !important;
+                font-size: 13px !important; font-weight: 800 !important; border-radius: 8px !important; z-index: 1000;
+            }
+            .voice-fab {
+                bottom: 14px !important;
+                bottom: calc(14px + env(safe-area-inset-bottom, 0px)) !important;
+                font-size: 14px !important; font-weight: 800 !important;
+                padding: 11px 18px !important; width: calc(100% - 24px) !important; max-width: 340px !important;
+                justify-content: center !important; z-index: 1000;
+            }
+            
+            /* 휴대폰 지도 마커 이름표: 겹침 없이 선명한 크기 */
+            #map .leaflet-tooltip.custom-tooltip {
+                font-size: 11.5px !important;
+                padding: 2.5px 8px !important;
+                font-weight: 600 !important;
+                background: rgba(15, 23, 42, 0.78) !important;
+            }
+            #map.zoom-low .leaflet-tooltip.custom-tooltip {
+                font-size: 10.5px !important;
+                padding: 2px 6px !important;
+            }
+            #map.zoom-high .leaflet-tooltip.custom-tooltip {
+                font-size: 13px !important;
+                padding: 3.5px 9px !important;
+            }
+
+            #map .leaflet-tooltip.shape-tooltip { font-size: 11px !important; padding: 2.5px 7px !important; }
+            .leaflet-popup-content .editable-popup { font-size: 15px !important; padding: 9px 10px !important; font-weight: 700 !important; width: 100% !important; box-sizing: border-box !important; }
+            
+            .log-title { font-size: 15.5px !important; font-weight: 800 !important; }
+            .log-action-btn { font-size: 12px !important; padding: 5px 9px !important; }
+            .log-date { font-size: 12px !important; font-weight: 700 !important; }
+            .log-writer-badge { font-size: 11px !important; padding: 2px 6px !important; }
+            .log-text { font-size: 14px !important; font-weight: 500 !important; }
+            .log-input, .form-control { font-size: 16px !important; padding: 10px 12px !important; }
+            .log-submit-btn { font-size: 14px !important; padding: 12px !important; font-weight: 800 !important; }
+            .btn-log-open, .btn-yustel, .btn-condo, .btn-dashboard, .btn-orca { font-size: 13.5px !important; padding: 9px 10px !important; font-weight: 800 !important; }
+
+            .measure-dock {
+                bottom: 12px;
+                bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+                width: calc(100% - 16px); padding: 11px 12px;
+            }
+            .md-tab { font-size: 12.5px; padding: 8px 6px; }
+            .md-btn { font-size: 12.5px; padding: 10px 5px; }
+            .vertex-dot { width: 16px; height: 16px; border-width: 2.5px; }
+            .toast-msg { top: 68px; font-size: 12.5px; padding: 8px 14px; }
+        }
+
+        /* 인쇄 시 불필요한 플로팅 버튼 숨김 */
+        @media print {
+            .voice-fab, .measure-open-btn, .info-toggle-btn, .measure-dock, .toast-msg { display: none !important; }
         }
     </style>
 </head>
@@ -430,7 +626,7 @@
                         <textarea id="shape-memo-input" class="form-control" rows="2" placeholder="예: 우레탄 방수 구간 / 매설깊이 1.2m, PE 100A"></textarea>
                     </div>
                     <div id="shape-reshape-wrap" style="display:none; margin-top:10px; padding-top:10px; border-top:1px dashed #e2e8f0;">
-                        <button type="button" class="sp-btn sp-btn-edit" style="width:100%; padding:10px; font-size:13px;" onclick="startReshapeFromModal()">📐 꼭짓점(모양) 다시 그리기·미세조정 (관리자)</button>
+                        <button type="button" class="sp-btn sp-btn-edit" style="width:100%; padding:10px; font-size:12.5px;" onclick="startReshapeFromModal()">📐 꼭짓점(모양) 다시 그리기·미세조정 (관리자)</button>
                     </div>
                 </div>
                 <div class="log-footer">
@@ -756,7 +952,6 @@
             }
         }
 
-        // 범고래 수직 항공뷰 반폭(Half-width) 해부학 프로파일 (u: 0=주둥이 끝 ~ 1=꼬리 갈라짐 홈)
         const ORCA_PROFILE_STATIONS = [
             [0.00, 0.032],
             [0.05, 0.078],
@@ -777,7 +972,6 @@
                 var b = ORCA_PROFILE_STATIONS[i + 1];
                 if (clamped >= a[0] && clamped <= b[0]) {
                     var f = (clamped - a[0]) / Math.max(0.0001, b[0] - a[0]);
-                    // 코사인 보간으로 매끄러운 유선형 곡선 생성
                     var smoothF = (1 - Math.cos(f * Math.PI)) * 0.5;
                     return a[1] + (b[1] - a[1]) * smoothF;
                 }
@@ -785,19 +979,17 @@
             return 0.012;
         }
 
-        // 수심 프로파일: 0.0(수면 돌파) ~ 1.0(심해 잠수) — 자연스러운 2회 부상·호흡 사이클
         function getOrcaDepthAtProgress(t) {
             if (t < 0.13) {
                 var k = t / 0.13;
                 return 1.0 - (1 - Math.cos(k * Math.PI)) * 0.5;
             } else if (t < 0.37) {
-                return 0.0; // 1차 수면 유영 및 호흡
+                return 0.0;
             } else if (t < 0.52) {
-                // 얕은 청록빛 수면 아래 유영 (수심 약 2m 연출)
                 var m = (t - 0.37) / 0.15;
                 return Math.sin(m * Math.PI) * 0.46;
             } else if (t < 0.77) {
-                return 0.0; // 2차 수면 부상 및 호흡
+                return 0.0;
             } else {
                 var d = (t - 0.77) / 0.23;
                 return (1 - Math.cos(Math.min(1, d) * Math.PI)) * 0.5;
@@ -896,7 +1088,7 @@
             var count = 26;
             for (var i = 0; i < count; i++) {
                 var spread = (Math.random() - 0.5) * 1.15;
-                var dir = forwardAngleRad + Math.PI + spread; // 숨구멍 뒤쪽·위쪽으로 퍼지는 물안개
+                var dir = forwardAngleRad + Math.PI + spread;
                 var speedPx = (10 + Math.random() * 28) * scaleFactor;
                 window.orcaSpoutParticles.push({
                     latlng: latlng,
@@ -951,12 +1143,11 @@
             var rightSide = [];
 
             for (var i = 0; i <= numNodes; i++) {
-                var u = i / numNodes; // 0 = 주둥이, 1 = 꼬리 끝
+                var u = i / numNodes;
                 var sample = sampleArcTable(arcTable, headS - u * bodyLen);
                 var nx = -sample.ty;
                 var ny = sample.tx;
 
-                // 유영 리듬에 따른 미세한 척추 탄성 곡선
                 var sway = Math.sin(beatPhase * 0.5 - u * 2.1) * (bodyLen * 0.014) * (u * u);
                 var cx = sample.x + nx * (lateralOffsetPx + sway);
                 var cy = sample.y + ny * (lateralOffsetPx + sway);
@@ -967,19 +1158,18 @@
                 leftSide.push({ x: cx - nx * hw, y: cy - ny * hw });
             }
 
-            // 전체 몸통 외곽선 점 배열 구성
             var nose = spine[0];
             var contour = [];
             contour.push({ x: nose.x + nose.tx * (bodyLen * 0.022), y: nose.y + nose.ty * (bodyLen * 0.022) });
             for (var r = 0; r <= numNodes; r++) contour.push(rightSide[r]);
             for (var l = numNodes; l >= 0; l--) contour.push(leftSide[l]);
 
-            var verticalStroke = Math.sin(beatPhase); // 상하 꼬리 추진 (-1 ~ +1)
+            var verticalStroke = Math.sin(beatPhase);
 
             ctx.save();
             ctx.globalAlpha = visibility;
 
-            // 1. 해저 투영 그림자 (입체감 부여)
+            // 1. 해저 투영 그림자
             var shOffX = bodyLen * 0.055 * (1 + depth * 0.6);
             var shOffY = bodyLen * 0.075 * (1 + depth * 0.6);
             ctx.save();
@@ -989,7 +1179,7 @@
             ctx.fill();
             ctx.restore();
 
-            // 2. 수중 청록빛 산란 후광 (바닷물과 자연스럽게 어우러지는 효과)
+            // 2. 수중 청록빛 산란 후광
             var midNode = spine[6];
             var glowRad = Math.max(2, bodyLen * 0.36);
             var glowGrad = ctx.createRadialGradient(midNode.x, midNode.y, glowRad * 0.15, midNode.x, midNode.y, glowRad);
@@ -1000,8 +1190,8 @@
             ctx.arc(midNode.x, midNode.y, glowRad, 0, Math.PI * 2);
             ctx.fill();
 
-            // 3. 범고래 특유의 넓고 둥근 부채꼴 가슴지느러미 (Pectoral Flippers)
-            var chest = spine[5]; // u = 0.25 부근
+            // 3. 가슴지느러미
+            var chest = spine[5];
             var chestAngle = Math.atan2(chest.ty, chest.tx);
             var finFlex = verticalStroke * 0.06;
             [-1, 1].forEach(function(sideSign) {
@@ -1024,7 +1214,7 @@
                 ctx.restore();
             });
 
-            // 4. 수평 꼬리지느러미 (Horizontal Tail Flukes - 상하 추진 원근 반영)
+            // 4. 수평 꼬리지느러미
             var tailBase = spine[numNodes - 1];
             var tailTip = spine[numNodes];
             var tailAngle = Math.atan2(tailTip.ty, tailTip.tx);
@@ -1036,10 +1226,8 @@
             ctx.rotate(tailAngle);
             ctx.beginPath();
             ctx.moveTo(bodyLen * 0.02, 0);
-            // 오른쪽 꼬리 날개
             ctx.bezierCurveTo(-flukeSweep * 0.15, flukeSpan * 0.45, -flukeSweep * 0.55, flukeSpan * 0.95, -flukeSweep * 0.95, flukeSpan);
             ctx.bezierCurveTo(-flukeSweep * 1.05, flukeSpan * 0.62, -flukeSweep * 0.82, flukeSpan * 0.22, -flukeSweep * 0.68, 0);
-            // 중앙 V-홈(Notch) 거쳐 왼쪽 꼬리 날개
             ctx.bezierCurveTo(-flukeSweep * 0.82, -flukeSpan * 0.22, -flukeSweep * 1.05, -flukeSpan * 0.62, -flukeSweep * 0.95, -flukeSpan);
             ctx.bezierCurveTo(-flukeSweep * 0.55, -flukeSpan * 0.95, -flukeSweep * 0.15, -flukeSpan * 0.45, bodyLen * 0.02, 0);
             ctx.closePath();
@@ -1051,15 +1239,14 @@
             }
             ctx.restore();
 
-            // 5. 유선형 몸통 본체 및 고유 흑백 무늬 (클리핑으로 곡선 완벽 밀착)
+            // 5. 몸통 본체 및 고유 흑백 무늬
             ctx.save();
             drawSmoothClosedContour(ctx, contour);
             ctx.fillStyle = "#080c16";
             ctx.fill();
             ctx.clip();
 
-            // 5-1. 뒷옆구리 하단 흰색 배 무늬 살짝 비침 (Rear Ventral Flank Patch)
-            var flankNode = spine[13]; // u = 0.65
+            var flankNode = spine[13];
             var flankAng = Math.atan2(flankNode.ty, flankNode.tx);
             [-1, 1].forEach(function(sideSign) {
                 ctx.save();
@@ -1072,8 +1259,7 @@
                 ctx.restore();
             });
 
-            // 5-2. 범고래 상징: 양쪽 선명한 흰색 눈 패치 (White Eye Patches)
-            var eyeNode = spine[3]; // u = 0.15
+            var eyeNode = spine[3];
             var eyeAng = Math.atan2(eyeNode.ty, eyeNode.tx);
             [-1, 1].forEach(function(sideSign) {
                 ctx.save();
@@ -1086,8 +1272,7 @@
                 ctx.restore();
             });
 
-            // 5-3. 등지느러미 뒤 회백색 안장 무늬 (Dorsal Saddle Patch)
-            var saddleNode = spine[10]; // u = 0.50
+            var saddleNode = spine[10];
             var saddleAng = Math.atan2(saddleNode.ty, saddleNode.tx);
             [-1, 1].forEach(function(sideSign) {
                 ctx.save();
@@ -1100,7 +1285,6 @@
                 ctx.restore();
             });
 
-            // 5-4. 수면 부상 시 물기 머금은 등줄기 태양 반사광
             if (depth < 0.35) {
                 var sheenAlpha = (1 - depth / 0.35) * 0.24;
                 ctx.beginPath();
@@ -1114,7 +1298,6 @@
                 ctx.stroke();
             }
 
-            // 5-5. 잠수 깊이에 따른 청록빛 해수 투과 필터 (수면 아래 실사감 핵심)
             if (depth > 0.02) {
                 ctx.fillStyle = "rgba(8, 105, 142, " + Math.min(0.84, depth * 0.86).toFixed(3) + ")";
                 ctx.fillRect(
@@ -1124,16 +1307,15 @@
                     bodyLen * 3
                 );
             }
-            ctx.restore(); // 몸통 클리핑 해제
+            ctx.restore();
 
-            // 6. 우뚝 솟은 등지느러미 (Tall Dorsal Fin) & 측면 그림자
+            // 6. 등지느러미 & 측면 그림자
             if (depth < 0.72) {
-                var dFront = spine[7];  // u = 0.35
-                var dMid   = spine[8];  // u = 0.40
-                var dBack  = spine[10]; // u = 0.50
+                var dFront = spine[7];
+                var dMid   = spine[8];
+                var dBack  = spine[10];
                 var finAlpha = Math.max(0, 1 - depth / 0.72);
 
-                // 등지느러미 측면 드리움 그림자
                 ctx.beginPath();
                 ctx.moveTo(dFront.x, dFront.y);
                 ctx.quadraticCurveTo(
@@ -1145,7 +1327,6 @@
                 ctx.fillStyle = "rgba(2, 6, 23, " + (0.50 * finAlpha).toFixed(3) + ")";
                 ctx.fill();
 
-                // 등지느러미 날렵한 능선
                 ctx.beginPath();
                 ctx.moveTo(dFront.x, dFront.y);
                 ctx.quadraticCurveTo(
@@ -1165,7 +1346,7 @@
                 }
             }
 
-            // 7. 수면 돌파 시 머리 앞 V자 하얀 물보라 테두리 (Bow Foam)
+            // 7. 수면 돌파 시 머리 앞 V자 물보라 테두리
             if (depth < 0.20) {
                 var bowAlpha = (1 - depth / 0.20) * 0.65;
                 ctx.beginPath();
@@ -1220,7 +1401,7 @@
 
             var curZoom = map.getZoom();
 
-            // 1) 수면 물결(V-Wake) 및 꼬리 하얀 포말 렌더링
+            // 1) 수면 물결 및 꼬리 포말 렌더링
             for (var wi = window.orcaWakeParticles.length - 1; wi >= 0; wi--) {
                 var wp = window.orcaWakeParticles[wi];
                 var age = nowMs - wp.born;
@@ -1269,7 +1450,6 @@
                 var arcTable = buildBezierArcTable(p0, p1, p2, p3);
                 if (!arcTable) continue;
 
-                // 줌 레벨 변경에 자연스럽게 반응하되 너무 작거나 거대해지지 않게 보정
                 var zoomScale = Math.max(0.50, Math.min(2.1, Math.pow(2, (curZoom - pod.baseZoom) * 0.65)));
                 var adultLen = 106 * zoomScale;
                 var calfLen  = 60 * zoomScale;
@@ -1277,14 +1457,12 @@
                 var headS = t * arcTable.total;
                 var elapsedSec = elapsed / 1000;
 
-                // --- 어미 범고래 ---
                 var adultDepth = getOrcaDepthAtProgress(t);
                 var adultInfo = drawRealisticTopDownOrca(
                     ctx, arcTable, headS, adultLen, adultDepth, elapsedSec * 4.4 + pod.phaseSeed, 0
                 );
 
                 if (adultInfo) {
-                    // 어미 수면 파문 및 꼬리 물거품 생성
                     if (adultDepth < 0.24 && nowMs - pod.lastWakeAdult > 95) {
                         pod.lastWakeAdult = nowMs;
                         var bowLL = map.containerPointToLatLng([adultInfo.bowPt.x, adultInfo.bowPt.y]);
@@ -1294,7 +1472,6 @@
                             spawnSurfaceWake(tailLL, adultInfo.headingRad, adultLen * 0.20, true, nowMs);
                         }
                     }
-                    // 어미 1차·2차 수면 부상 호흡 물줄기(Blowhole Spout) 분사
                     if (!pod.spout1Done && t >= 0.16 && adultDepth < 0.08) {
                         pod.spout1Done = true;
                         var bhLL1 = map.containerPointToLatLng([adultInfo.blowholePt.x, adultInfo.blowholePt.y]);
@@ -1307,7 +1484,6 @@
                     }
                 }
 
-                // --- 새끼 범고래 (어미 뒤편 옆에서 바짝 따라 헤엄침) ---
                 var calfT = Math.max(0, Math.min(1, t - 0.045));
                 if (t > 0.04) {
                     var calfDepth = getOrcaDepthAtProgress(calfT);
@@ -1331,7 +1507,7 @@
                 }
             }
 
-            // 3) 숨구멍 물안개(Blowhole Mist Spray) 최상단 렌더링
+            // 3) 숨구멍 물안개 최상단 렌더링
             for (var si = window.orcaSpoutParticles.length - 1; si >= 0; si--) {
                 var sp = window.orcaSpoutParticles[si];
                 var sAge = nowMs - sp.born;
@@ -1356,7 +1532,6 @@
                 ctx.fill();
             }
 
-            // 남은 범고래나 물결 입자가 있을 때만 루프 유지 (평소에는 CPU 점유율 0%)
             if (window.activeOrcaPods.length > 0 || window.orcaWakeParticles.length > 0 || window.orcaSpoutParticles.length > 0) {
                 window._orcaAnimFrameId = requestAnimationFrame(renderOrcaAnimationFrame);
             } else {
@@ -1367,7 +1542,6 @@
         window.spawnOrcaPod = function(originLatLng, sourceKey) {
             if (!map || !originLatLng) return;
 
-            // 동시 출몰 수 제한 (최대 3무리의 가족까지 쾌적하게 유지)
             if (window.activeOrcaPods.length >= 3) {
                 window.activeOrcaPods.shift();
             }
@@ -1382,7 +1556,6 @@
             var nx = -sinH;
             var ny = cosH;
 
-            // 클릭 지점 바로 옆 바다를 우아한 곡선으로 가로지르는 4개 제어점 생성
             var pt0 = L.point(centerPt.x - cosH * halfSpan + nx * (curveBend * 0.35), centerPt.y - sinH * halfSpan + ny * (curveBend * 0.35));
             var pt1 = L.point(centerPt.x - cosH * (halfSpan * 0.33) - nx * (curveBend * 0.55), centerPt.y - sinH * (halfSpan * 0.33) - ny * (curveBend * 0.55));
             var pt2 = L.point(centerPt.x + cosH * (halfSpan * 0.33) - nx * (curveBend * 0.45), centerPt.y + sinH * (halfSpan * 0.33) - ny * (curveBend * 0.45));
@@ -1398,7 +1571,7 @@
                 ],
                 baseZoom: map.getZoom(),
                 startTime: performance.now(),
-                duration: 12500, // 12.5초 동안 유유히 유영
+                duration: 12500,
                 phaseSeed: Math.random() * Math.PI * 2,
                 calfSide: Math.random() < 0.5 ? 1 : -1,
                 lastWakeAdult: 0,
@@ -1415,6 +1588,22 @@
 
         window.currentOtterMarker = null;
 
+        // 줌 레벨에 따라 지도 위 글씨 크기를 자동 최적화
+        function syncMapZoomTypography() {
+            if (!map) return;
+            var mapEl = document.getElementById('map');
+            if (!mapEl) return;
+            var z = map.getZoom();
+            mapEl.classList.remove('zoom-low', 'zoom-mid', 'zoom-high');
+            if (z <= 14) {
+                mapEl.classList.add('zoom-low');
+            } else if (z >= 18) {
+                mapEl.classList.add('zoom-high');
+            } else {
+                mapEl.classList.add('zoom-mid');
+            }
+        }
+
         function initApp() {
             updateDateAndWeather(); 
 
@@ -1422,6 +1611,9 @@
             map.attributionControl.setPrefix('스마트파인 관제');
             L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}&hl=ko', { maxNativeZoom: 21, maxZoom: 24 }).addTo(map);
             
+            syncMapZoomTypography();
+            map.on('zoomend', syncMapZoomTypography);
+
             setTimeout(function(){ map.invalidateSize(); }, 500);
 
             window.startVoiceMarker = function() {
@@ -1453,9 +1645,9 @@
                 function resetVoiceBtn() { voiceBtn.innerHTML = "🎙️ 현위치 음성 마킹"; voiceBtn.style.backgroundColor = "#8b5cf6"; }
             };
 
-            var iconOptions = { iconSize: [25, 41], iconAnchor: [12, 41], popupAnchor: [1, -34], shadowSize: [41, 41] };
-            var lampOffIcon = L.divIcon({ html: `<div style="text-align:center;"><svg width="30" height="40" viewBox="0 0 30 40"><rect x="13" y="14" width="4" height="26" rx="1" fill="#64748b"/><path d="M 8 14 C 8 4 22 4 22 14 Z" fill="#475569"/><circle cx="15" cy="14" r="5" fill="#cbd5e1"/></svg></div>`, className: 'lamp-marker', iconSize: [30, 40], iconAnchor: [15, 40], popupAnchor: [0, -35] });
-            var lampOnIcon = L.divIcon({ html: `<div style="text-align:center;"><svg width="30" height="40" viewBox="0 0 30 40"><defs><radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fef08a" stop-opacity="0.9"/><stop offset="100%" stop-color="#fef08a" stop-opacity="0"/></radialGradient></defs><circle cx="15" cy="14" r="15" fill="url(#glow)"/><rect x="13" y="14" width="4" height="26" rx="1" fill="#1e293b"/><path d="M 8 14 C 8 4 22 4 22 14 Z" fill="#0f172a"/><circle cx="15" cy="14" r="5" fill="#fde047" filter="drop-shadow(0 0 4px #eab308)"/></svg></div>`, className: 'lamp-marker', iconSize: [30, 40], iconAnchor: [15, 40], popupAnchor: [0, -35] });
+            var iconOptions = { iconSize: [23, 38], iconAnchor: [11, 38], popupAnchor: [1, -32], shadowSize: [38, 38] };
+            var lampOffIcon = L.divIcon({ html: `<div style="text-align:center;"><svg width="28" height="37" viewBox="0 0 30 40"><rect x="13" y="14" width="4" height="26" rx="1" fill="#64748b"/><path d="M 8 14 C 8 4 22 4 22 14 Z" fill="#475569"/><circle cx="15" cy="14" r="5" fill="#cbd5e1"/></svg></div>`, className: 'lamp-marker', iconSize: [28, 37], iconAnchor: [14, 37], popupAnchor: [0, -32] });
+            var lampOnIcon = L.divIcon({ html: `<div style="text-align:center;"><svg width="28" height="37" viewBox="0 0 30 40"><defs><radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fef08a" stop-opacity="0.9"/><stop offset="100%" stop-color="#fef08a" stop-opacity="0"/></radialGradient></defs><circle cx="15" cy="14" r="15" fill="url(#glow)"/><rect x="13" y="14" width="4" height="26" rx="1" fill="#1e293b"/><path d="M 8 14 C 8 4 22 4 22 14 Z" fill="#0f172a"/><circle cx="15" cy="14" r="5" fill="#fde047" filter="drop-shadow(0 0 4px #eab308)"/></svg></div>`, className: 'lamp-marker', iconSize: [28, 37], iconAnchor: [14, 37], popupAnchor: [0, -32] });
 
             var icons = {
                 'blue': new L.Icon(Object.assign({ iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-blue.png', shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png' }, iconOptions)),
@@ -1483,9 +1675,9 @@
                 document.getElementById('voice-btn').style.display = 'none';
                 document.getElementById('measure-open-btn').style.display = 'none';
                 
-                // 모바일에서는 메뉴 패널이 열려 있으면 자동으로 접어 지도 시야 확보
+                // 휴대폰 화면(768px 이하)에서는 메뉴 패널이 열려 있으면 자동으로 접어 지도 시야 확보
                 var infoPanel = document.getElementById('info-panel');
-                if (window.innerWidth <= 1024 && infoPanel.style.display !== 'none') {
+                if (window.innerWidth <= 768 && infoPanel.style.display !== 'none') {
                     infoPanel.style.display = 'none';
                 }
                 document.getElementById('info-toggle').style.display = 'none';
@@ -1634,7 +1826,6 @@
                         }).addTo(window.tempMeasureGroup);
                     }
 
-                    // 각 변/구간 길이(m) 배지 렌더링
                     if (window.showMeasureDims) {
                         for (var i = 0; i < pts.length - 1; i++) {
                             var bm = createDimBadgeMarker(pts[i], pts[i + 1]);
@@ -1647,7 +1838,6 @@
                     }
                 }
 
-                // 드래그 미세조정 가능한 꼭짓점 마커 생성
                 pts.forEach(function(pt, idx) {
                     var vMarker = L.marker([pt.lat, pt.lng], {
                         draggable: true,
@@ -1738,7 +1928,7 @@
                             </div>
                             <div class="md-metric">
                                 <div class="md-label">옥상+외벽 총표면적 / 체적</div>
-                                <div class="md-val" style="font-size:14px;">${formatNum(m.totalSurfaceSqm, 1)}㎡ <span class="sub">(${formatNum(m.volumeCbm, 1)}㎥)</span></div>
+                                <div class="md-val" style="font-size:13.5px;">${formatNum(m.totalSurfaceSqm, 1)}㎡ <span class="sub">(${formatNum(m.volumeCbm, 1)}㎥)</span></div>
                             </div>
                         `;
                     }
@@ -1750,7 +1940,7 @@
                         return;
                     }
                     var lm = calculateMetrics('polyline', pts, 0);
-                    var walkMin = Math.max(1, Math.round(lm.lengthM / 67)); // 평균 도보 분속 67m
+                    var walkMin = Math.max(1, Math.round(lm.lengthM / 67));
                     var kmDisp = lm.lengthM >= 1000 ? " <span class='sub'>(" + formatNum(lm.lengthM / 1000, 2) + "km)</span>" : "";
                     box.className = 'md-metrics-grid';
                     box.innerHTML = `
@@ -1766,7 +1956,6 @@
                 }
             }
 
-            // PC 마우스 이동 시 점선 가이드라인 표시
             map.on('mousemove', function(e) {
                 if (!window.isDrawingMode || window.measurePoints.length === 0) {
                     if (window.tempRubberLine) { map.removeLayer(window.tempRubberLine); window.tempRubberLine = null; }
@@ -1931,14 +2120,13 @@
                 refPromise.then(function() {
                     closeShapeModal();
                     if (window.isDrawingMode) closeMeasureTool();
-                    setFilterState('shape', true); // 저장 즉시 지도에서 확인할 수 있도록 구역 레이어 ON
+                    setFilterState('shape', true);
                     showToast("✅ '" + name + "' 구역이 저장되었습니다.");
                 }).catch(function(err) {
                     alert("저장 중 오류가 발생했습니다: " + err.message);
                 });
             };
 
-            // 저장된 도형 개별 변 길이(m) 표시 토글
             window.toggleSavedShapeDims = function(dbKey) {
                 var entry = window.shapeLayers[dbKey];
                 if (!entry) return;
@@ -2027,17 +2215,15 @@
                 var m = calculateMetrics(type, pts, data.height);
                 var safeName = escapeHtml(data.name || "이름없음");
 
-                // 도형 위 요약 라벨 (구역 필터 ON일 때만 함께 표시됨)
                 var shortSpec = type === 'polygon'
                     ? formatNum(m.areaSqm, 0) + "㎡ (" + formatNum(m.areaPyeong, 0) + "평)"
                     : formatNum(m.lengthM, 1) + "m";
-                layer.bindTooltip(safeName + "<br><span style='color:#fde047;font-size:11px;'>" + shortSpec + "</span>", {
+                layer.bindTooltip(safeName + "<br><span style='color:#fde047;font-size:0.9em;'>" + shortSpec + "</span>", {
                     permanent: true,
                     direction: 'center',
                     className: 'shape-tooltip'
                 });
 
-                // 클릭 팝업 구성
                 var rowsHtml = "";
                 if (type === 'polygon') {
                     rowsHtml += `<tr><td class="k">바닥·옥상 면적</td><td class="v">${formatNum(m.areaSqm, 1)} ㎡ (${formatNum(m.areaPyeong, 1)} 평)</td></tr>`;
@@ -2076,9 +2262,8 @@
                         </div>
                     </div>
                 `;
-                layer.bindPopup(popupHtml, { maxWidth: 300 });
+                layer.bindPopup(popupHtml, { maxWidth: 290 });
 
-                // 도형 클릭 시 새 마커 생성 프롬프트가 뜨지 않도록 이벤트 버블링 차단
                 layer.on('click', function(ev) {
                     window._shapeClickedAt = Date.now();
                     L.DomEvent.stopPropagation(ev);
@@ -2095,7 +2280,7 @@
                 refreshShapesDisplay();
             }
 
-            // ================= 엑셀 다운로드 (구역 및 배관 실측대장 시트 추가) =================
+            // ================= 엑셀 다운로드 (구역 및 배관 실측대장 시트 포함) =================
             window.downloadExcel = function() {
                 var keys = Object.keys(window.markerLayers);
                 var shapeKeys = Object.keys(window.shapeLayers);
@@ -2173,7 +2358,7 @@
                         if (isOrcaTriggerName(m.getTooltip().getContent())) {
                             spawnOrcaPod(m.getLatLng(), key);
                         }
-                        if(window.innerWidth <= 1024) togglePanel(); return; 
+                        if(window.innerWidth <= 768) togglePanel(); return; 
                     }
                 }
                 // 2) 저장된 구역·배관 검색
@@ -2184,7 +2369,7 @@
                         if (!activeFilters['shape']) setFilterState('shape', true);
                         map.fitBounds(entry.layer.getBounds(), { maxZoom: 20, padding: [40, 40] });
                         entry.layer.openPopup();
-                        if(window.innerWidth <= 1024) togglePanel(); return;
+                        if(window.innerWidth <= 768) togglePanel(); return;
                     }
                 }
                 alert("'" + keyword + "' 지점 또는 구역을 찾을 수 없습니다.");
@@ -2254,7 +2439,7 @@
 
                 var marker = L.marker([lat, lng], { icon: icons[colorType], draggable: false });
                 marker.customColor = colorType; marker.logs = null; 
-                var tooltipOffset = colorType.startsWith('lamp') ? [15, -20] : [1, -34];
+                var tooltipOffset = colorType.startsWith('lamp') ? [12, -22] : [9, -27];
                 marker.bindTooltip(nameText, { permanent: true, direction: 'right', className: 'custom-tooltip', offset: tooltipOffset });
 
                 var popupContent = document.createElement('div');
@@ -2262,13 +2447,13 @@
                 textDiv.addEventListener('input', function() { marker.setTooltipContent(this.innerText); if(database) database.ref('markers/' + dbKey).update({ text: this.innerText }); });
                 popupContent.appendChild(textDiv);
                 
-                var colorDiv = document.createElement('div'); colorDiv.style.marginTop = '12px'; colorDiv.style.textAlign = 'center';
+                var colorDiv = document.createElement('div'); colorDiv.style.marginTop = '10px'; colorDiv.style.textAlign = 'center';
 
                 if (colorType.startsWith('lamp')) {
                     var onBtn = document.createElement('button'); onBtn.innerText = "💡 켜기(ON)";
-                    onBtn.style.padding = "8px 10px"; onBtn.style.margin = "0 4px"; onBtn.style.borderRadius = "6px"; onBtn.style.border = "none"; onBtn.style.backgroundColor = "#facc15"; onBtn.style.color = "#422006"; onBtn.style.fontWeight = "bold"; onBtn.style.cursor = "pointer";
+                    onBtn.style.padding = "7px 9px"; onBtn.style.margin = "0 3px"; onBtn.style.borderRadius = "6px"; onBtn.style.border = "none"; onBtn.style.backgroundColor = "#facc15"; onBtn.style.color = "#422006"; onBtn.style.fontWeight = "bold"; onBtn.style.fontSize = "12.5px"; onBtn.style.cursor = "pointer";
                     var offBtn = document.createElement('button'); offBtn.innerText = "⚫ 끄기(OFF)";
-                    offBtn.style.padding = "8px 10px"; offBtn.style.margin = "0 4px"; offBtn.style.borderRadius = "6px"; offBtn.style.border = "none"; offBtn.style.backgroundColor = "#475569"; offBtn.style.color = "white"; offBtn.style.fontWeight = "bold"; offBtn.style.cursor = "pointer";
+                    offBtn.style.padding = "7px 9px"; offBtn.style.margin = "0 3px"; offBtn.style.borderRadius = "6px"; offBtn.style.border = "none"; offBtn.style.backgroundColor = "#475569"; offBtn.style.color = "white"; offBtn.style.fontWeight = "bold"; offBtn.style.fontSize = "12.5px"; offBtn.style.cursor = "pointer";
 
                     onBtn.onclick = function() { 
                         marker.setIcon(icons['lamp-on']); marker.customColor = 'lamp-on'; 
@@ -2287,7 +2472,7 @@
                     var colorHex = {'blue':'#3b82f6', 'red':'#ef4444', 'orange':'#f97316', 'green':'#22c55e'}; 
                     colors.forEach(function(c) {
                         var btn = document.createElement('button'); btn.style.backgroundColor = colorHex[c];
-                        btn.style.border = '2px solid transparent'; btn.style.width = '26px'; btn.style.height = '26px';
+                        btn.style.border = '2px solid transparent'; btn.style.width = '24px'; btn.style.height = '24px';
                         btn.style.borderRadius = '50%'; btn.style.margin = '0 4px'; btn.style.cursor = 'pointer';
                         btn.onclick = function() { 
                             marker.setIcon(icons[c]); marker.customColor = c; 
@@ -2299,10 +2484,10 @@
                 }
                 popupContent.appendChild(colorDiv);
 
-                var actionDiv = document.createElement('div'); actionDiv.style.marginTop = '15px'; actionDiv.style.textAlign = 'center';
+                var actionDiv = document.createElement('div'); actionDiv.style.marginTop = '11px'; actionDiv.style.textAlign = 'center';
                 var logBtn = document.createElement('button'); logBtn.className = 'btn-log-open'; logBtn.innerText = "📝 점검 및 수리 일지 보기"; logBtn.onclick = function() { openLogModal(dbKey, marker.getTooltip().getContent()); marker.closePopup(); };
                 
-                var moveBtn = document.createElement('button'); moveBtn.innerText = "🔒 위치 이동 (관리자 승인 필요)"; moveBtn.style.padding = "8px"; moveBtn.style.marginTop = "8px"; moveBtn.style.fontSize = "13px"; moveBtn.style.fontWeight = "600"; moveBtn.style.backgroundColor = "#1e293b"; moveBtn.style.color = "white"; moveBtn.style.border = "none"; moveBtn.style.borderRadius = "6px"; moveBtn.style.cursor = "pointer"; moveBtn.style.width = "100%";
+                var moveBtn = document.createElement('button'); moveBtn.innerText = "🔒 위치 이동 (관리자 승인 필요)"; moveBtn.style.padding = "7px 8px"; moveBtn.style.marginTop = "6px"; moveBtn.style.fontSize = "12.5px"; moveBtn.style.fontWeight = "600"; moveBtn.style.backgroundColor = "#1e293b"; moveBtn.style.color = "white"; moveBtn.style.border = "none"; moveBtn.style.borderRadius = "6px"; moveBtn.style.cursor = "pointer"; moveBtn.style.width = "100%"; moveBtn.style.fontFamily = "inherit";
                 moveBtn.onclick = function() { 
                     var inputPwd = prompt("마커를 이동하려면 관리자 비밀번호를 입력하세요:"); 
                     if (inputPwd !== null) {
@@ -2351,7 +2536,7 @@
                 actionDiv.appendChild(moveBtn); popupContent.appendChild(actionDiv);
                 marker.bindPopup(popupContent);
 
-                // ★ 특정 마커(범고래·고래·바다·동해·해양·오션) 클릭 시 실사 범고래 출몰
+                // 특정 마커(범고래·고래·바다·동해·해양·오션) 클릭 시 실사 범고래 출몰
                 marker.on('click', function() {
                     if (window.isDrawingMode) return;
                     var curLabel = (marker.getTooltip() && marker.getTooltip().getContent()) ? marker.getTooltip().getContent() : nameText;
@@ -2363,8 +2548,6 @@
                             spawnOrcaPod(marker.getLatLng(), dbKey);
                         }
 
-                        // 순수 범고래 감상용 마커는 첫 클릭 시 팝업창이 바다를 가리지 않게 닫아주고,
-                        // 유영 도중 한 번 더 클릭하면 편집 팝업이 정상 열리도록 처리
                         if (!hasBusinessApp && !alreadySwimmingHere) {
                             setTimeout(function() { marker.closePopup(); }, 0);
                             showToast("🐋 수면 위로 범고래 가족이 지나갑니다! (편집은 유영 중 마커 재클릭)");
@@ -2426,7 +2609,7 @@
                     }
                 });
 
-                // ★ 신규 구역·배관(shapes) 실시간 동기화
+                // 구역·배관(shapes) 실시간 동기화
                 var shapesRef = database.ref('shapes');
                 shapesRef.on('child_added', function(snapshot) {
                     var data = snapshot.val();
@@ -2447,11 +2630,9 @@
             }
 
             map.on('click', function(e) {
-                // 도형 클릭 직후 또는 꼭짓점 드래그 직후에는 마커 추가 프롬프트 방지
                 if (Date.now() - (window._shapeClickedAt || 0) < 300) return;
                 if (Date.now() - (window._vertexInteractAt || 0) < 300) return;
 
-                // 측정 모드일 때는 꼭짓점 추가
                 if (window.isDrawingMode) {
                     window.measurePoints.push({ lat: e.latlng.lat, lng: e.latlng.lng });
                     redrawTempMeasure();
@@ -2465,7 +2646,6 @@
                     return;
                 }
 
-                // 일반 모드일 때는 기존 마커 생성 유지
                 var newName = prompt("지점 이름 입력\n(💡 '가로등', '오렌지동', '그린동', '콘도', '시설관리 대시보드', '범고래' 등)");
                 if (newName && newName.trim() !== "" && database) {
                     var initialColor = (newName.includes('가로등') || newName.includes('조명')) ? 'lamp-off' : 'blue'; 
